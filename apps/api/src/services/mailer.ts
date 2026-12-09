@@ -117,21 +117,37 @@ export function buildOrderReadyEmailContent(
   return { subject, text: textLines.join('\n'), html };
 }
 
+function parseFromAddress(raw: string): { email: string; name: string } {
+  const match = /^(.*)<([^>]+)>\s*$/.exec(raw.trim());
+  if (match) {
+    const name = (match[1] ?? '').trim().replace(/^["']|["']$/g, '');
+    const email = (match[2] ?? '').trim();
+    return { email, name: name || 'Итоги года 2026' };
+  }
+  return { email: raw.trim(), name: 'Итоги года 2026' };
+}
+
 export function createOrderMailer(deps: {
   env: EnvConfig;
   repo: OrdersRepository;
   logger: FastifyBaseLogger;
   transporter?: Transporter;
+  fetchImpl?: typeof fetch;
 }): OrderMailer {
-  const configured = Boolean(
+  const useRuSender = Boolean(
+    !deps.transporter && deps.env.RUSENDER_API_KEY.trim() && deps.env.RUSENDER_KEY_ID > 0,
+  );
+  const useSmtp = Boolean(
     deps.transporter ||
       (deps.env.SMTP_HOST.trim() && deps.env.SMTP_USER.trim() && deps.env.SMTP_PASS.trim()),
   );
+  const configured = useRuSender || useSmtp;
+  const fetchFn = deps.fetchImpl ?? fetch;
 
   let cachedTransporter: Transporter | null = deps.transporter ?? null;
 
   function getTransporter(): Transporter | null {
-    if (!configured) {
+    if (!useSmtp) {
       return null;
     }
     if (!cachedTransporter) {
@@ -166,12 +182,6 @@ export function createOrderMailer(deps: {
         return false;
       }
 
-      const transporter = getTransporter();
-      if (!transporter) {
-        deps.repo.resetEmailDelivery(order.id);
-        return false;
-      }
-
       const content = buildOrderReadyEmailContent(
         order,
         deps.env.PUBLIC_WEB_URL,
@@ -179,16 +189,50 @@ export function createOrderMailer(deps: {
       );
 
       try {
-        await transporter.sendMail({
-          from: deps.env.SMTP_FROM,
-          replyTo: deps.env.SMTP_REPLY_TO,
-          to: order.email,
-          subject: content.subject,
-          text: content.text,
-          html: content.html,
-        });
+        if (useRuSender) {
+          const from = parseFromAddress(deps.env.SMTP_FROM);
+          const response = await fetchFn(deps.env.RUSENDER_API_URL, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${deps.env.RUSENDER_API_KEY.trim()}`,
+              'Idempotency-Key': `order-ready-${order.id}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              data: {
+                from,
+                to: { email: order.email },
+                subject: content.subject,
+                html: content.html,
+                keyId: deps.env.RUSENDER_KEY_ID,
+              },
+            }),
+            signal: AbortSignal.timeout(12_000),
+          });
+
+          if (!response.ok) {
+            const errBody = await response.text().catch(() => '');
+            throw new Error(`RuSender HTTP ${response.status}: ${errBody.slice(0, 240)}`);
+          }
+        } else {
+          const transporter = getTransporter();
+          if (!transporter) {
+            deps.repo.resetEmailDelivery(order.id);
+            return false;
+          }
+
+          await transporter.sendMail({
+            from: deps.env.SMTP_FROM,
+            replyTo: deps.env.SMTP_REPLY_TO,
+            to: order.email,
+            subject: content.subject,
+            text: content.text,
+            html: content.html,
+          });
+        }
+
         deps.logger.info(
-          { orderId: order.id, tariff: order.tariff },
+          { orderId: order.id, tariff: order.tariff, provider: useRuSender ? 'rusender' : 'smtp' },
           'Order ready email delivered',
         );
         return true;

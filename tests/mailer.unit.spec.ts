@@ -126,4 +126,56 @@ describe('Order Ready Email Delivery (SMTP / RuSender)', () => {
     expect(sent[0]?.to).toBe('buyer@example.ru');
     db.close();
   });
+
+  it('sends via RuSender HTTP API with Bearer token, Idempotency-Key, and keyId', async () => {
+    const db = openDatabase(':memory:');
+    const repo = new OrdersRepository(db);
+    const created = repo.createOrder({
+      tariff: 'pack5',
+      theme: 'new_year_gradient',
+      outSum: '999.00',
+      email: 'team@example.ru',
+      pdnConsent: true,
+      stats: SAMPLE_STATS,
+    });
+    const paid = repo.markOrderPaidWithRobokassa(created.invId, '999.00');
+    if (paid.kind !== 'marked_paid') throw new Error('expected marked_paid');
+
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(input), init });
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as typeof fetch;
+
+    const env = loadEnv({
+      PUBLIC_WEB_URL: 'https://tg-wrapped-2026.online',
+      RUSENDER_API_KEY: 'rs_test_token',
+      RUSENDER_KEY_ID: '26196',
+      SMTP_FROM: 'Итоги года 2026 <no-reply@tg-wrapped-2026.online>',
+      SMTP_REPLY_TO: 'support@tg-wrapped-2026.online',
+    });
+
+    const mailer = createOrderMailer({
+      env,
+      repo,
+      logger: SILENT_LOGGER,
+      fetchImpl: fakeFetch,
+    });
+
+    expect(await mailer.sendOrderReadyEmail(paid.order)).toBe(true);
+    expect(await mailer.sendOrderReadyEmail(paid.order)).toBe(false);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe('https://api.rusender.ru/api/v1/public/emails');
+    const headers = calls[0]?.init?.headers as Record<string, string>;
+    expect(headers.Authorization).toBe('Bearer rs_test_token');
+    expect(headers['Idempotency-Key']).toBe(`order-ready-${paid.order.id}`);
+    const body = JSON.parse(String(calls[0]?.init?.body)) as {
+      data: { from: { email: string }; to: { email: string }; keyId: number; html: string };
+    };
+    expect(body.data.from.email).toBe('no-reply@tg-wrapped-2026.online');
+    expect(body.data.to.email).toBe('team@example.ru');
+    expect(body.data.keyId).toBe(26196);
+    expect(body.data.html).toContain(paid.order.promoToken ?? '');
+    db.close();
+  });
 });

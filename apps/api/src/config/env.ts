@@ -29,8 +29,11 @@ const EnvSchema = z.object({
   SMTP_SECURE: z.enum(['true', 'false']).default('true'),
   SMTP_USER: z.string().default(''),
   SMTP_PASS: z.string().default(''),
-  SMTP_FROM: z.string().default('Итоги года 2026 <noreply@tg-wrapped-2026.online>'),
+  SMTP_FROM: z.string().default('Итоги года 2026 <no-reply@tg-wrapped-2026.online>'),
   SMTP_REPLY_TO: z.string().default('support@tg-wrapped-2026.online'),
+  RUSENDER_API_URL: z.string().url().default('https://api.rusender.ru/api/v1/public/emails'),
+  RUSENDER_API_KEY: z.string().default(''),
+  RUSENDER_KEY_ID: z.coerce.number().int().min(0).default(0),
 });
 
 export type EnvConfig = z.infer<typeof EnvSchema>;
@@ -70,6 +73,9 @@ export function loadEnv(
     SMTP_PASS: nonEmpty(source.SMTP_PASS) ?? '',
     SMTP_FROM: nonEmpty(source.SMTP_FROM),
     SMTP_REPLY_TO: nonEmpty(source.SMTP_REPLY_TO),
+    RUSENDER_API_URL: nonEmpty(source.RUSENDER_API_URL),
+    RUSENDER_API_KEY: nonEmpty(source.RUSENDER_API_KEY) ?? '',
+    RUSENDER_KEY_ID: nonEmpty(source.RUSENDER_KEY_ID),
   });
 
   const definedOverrides = Object.fromEntries(
