@@ -17,9 +17,9 @@ const EnvSchema = z.object({
     .string()
     .regex(/^\d+(\.\d{2})?$/)
     .default('999.00'),
-  PROXYAPI_BASE_URL: z.string().url().default('https://api.proxyapi.ru/openai/v1'),
+  PROXYAPI_BASE_URL: z.string().url().default('https://api.proxyapi.ru/v1'),
   PROXYAPI_KEY: z.string().default(''),
-  PROXYAPI_MODEL: z.string().min(1).default('deepseek-v4.1-flash'),
+  PROXYAPI_MODEL: z.string().min(1).default('deepseek/deepseek-v4.1-flash'),
   TELEGRAM_BOT_TOKEN: z.string().default(''),
   TELEGRAM_BOT_MODE: z.enum(['disabled', 'polling', 'webhook']).default('polling'),
   TELEGRAM_WEBHOOK_SECRET: z.string().default(''),

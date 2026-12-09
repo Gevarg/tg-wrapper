@@ -203,7 +203,7 @@ export async function generateAiSummary(
           },
         ],
       }),
-      signal: AbortSignal.timeout(12_000),
+      signal: AbortSignal.timeout(25_000),
     });
 
     if (!response.ok) {
