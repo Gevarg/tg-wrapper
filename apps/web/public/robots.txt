@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /payment/
 
 # OpenAI Search & Assistant Crawlers
 User-agent: GPTBot

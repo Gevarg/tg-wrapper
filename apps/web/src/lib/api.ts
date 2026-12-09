@@ -1,6 +1,44 @@
 import { z } from 'zod';
 import type { CardTheme, StatsPayload, TariffType } from '../types/stats';
 
+export const ACTIVE_ORDER_STORAGE_KEY = 'tg_recap_active_order';
+
+export interface StoredOrderRef {
+  orderId: string;
+  accessToken: string;
+}
+
+export function readStoredOrder(): StoredOrderRef | null {
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_ORDER_STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      'orderId' in parsed &&
+      'accessToken' in parsed &&
+      typeof (parsed as StoredOrderRef).orderId === 'string' &&
+      typeof (parsed as StoredOrderRef).accessToken === 'string'
+    ) {
+      return parsed as StoredOrderRef;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+export function saveStoredOrder(ref: StoredOrderRef): void {
+  try {
+    window.localStorage.setItem(ACTIVE_ORDER_STORAGE_KEY, JSON.stringify(ref));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export const CreateOrderResponseSchema = z.object({
   orderId: z.string().min(1),
   accessToken: z.string().min(1),

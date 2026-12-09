@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import brandIconUrl from '../assets/brand-icon.png';
 import { PREVIEW_HEIGHT, PREVIEW_WIDTH, renderPreviewCard } from '../canvas/renderPreviewCards';
 import { CheckoutPanel } from '../components/CheckoutPanel';
 import { DropZone } from '../components/DropZone';
@@ -105,13 +104,6 @@ export function HomePage({ onNavigate }: HomePageProps) {
         </div>
 
         <div className="band-inner hero-center">
-          <img
-            src={brandIconUrl}
-            alt="Итоги года 2026"
-            className="hero-brand-mark"
-            width="56"
-            height="56"
-          />
           <h1>
             Итоги 2026 года
             <br />в вашем <span className="hero-shimmer">Telegram</span>

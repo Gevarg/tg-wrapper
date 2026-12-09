@@ -49,6 +49,12 @@ test.describe('GEO & Technical SEO Verification', () => {
     const ogDims = readPngDimensions(Buffer.from(await ogRes.body()));
     expect(ogDims.width).toBe(1200);
     expect(ogDims.height).toBe(630);
+
+    const favRes = await request.get('/favicon.png');
+    expect(favRes.status()).toBe(200);
+    const favDims = readPngDimensions(Buffer.from(await favRes.body()));
+    expect(favDims.width).toBe(256);
+    expect(favDims.height).toBe(256);
   });
 
   test('provides raw HTML crawl fallback, valid Schema.org @graph, and dynamic route metadata', async ({
@@ -64,6 +70,7 @@ test.describe('GEO & Technical SEO Verification', () => {
     expect(html).toContain('249 ₽');
     expect(html).toContain('999 ₽');
     expect(html).toContain('<link rel="canonical" href="https://tg-wrapped-2026.online/" />');
+    expect(html).toContain('<link rel="icon" type="image/png" href="/favicon.png" />');
     expect(html).toContain('property="og:title"');
     expect(html).toContain('property="og:image"');
 
@@ -106,5 +113,24 @@ test.describe('GEO & Technical SEO Verification', () => {
       'href',
       'https://tg-wrapped-2026.online/privacy',
     );
+  });
+
+  test('renders dedicated noindex /payment/success and /payment/fail pages safely', async ({
+    page,
+  }) => {
+    await page.goto('/payment/success?OutSum=249.00&InvId=4242', { waitUntil: 'load' });
+    await expect(page.locator('[data-testid="payment-success-page"]')).toBeVisible();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
+    await expect(page.locator('[data-testid="payment-meta-list"]')).toContainText('4242');
+    await expect(page.locator('[data-testid="payment-meta-list"]')).toContainText('249.00');
+    await expect(page.locator('[data-testid="success-download-zip"]')).toHaveCount(0);
+
+    await page.goto('/payment/fail?OutSum=249.00&InvId=4242', { waitUntil: 'load' });
+    await expect(page.locator('[data-testid="payment-fail-page"]')).toBeVisible();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
+    await expect(page.locator('[data-testid="payment-meta-list"]')).toContainText('4242');
+
+    await page.locator('[data-testid="retry-payment-btn"]').click();
+    await expect(page.locator('[data-testid="checkout-panel"]')).toBeVisible();
   });
 });

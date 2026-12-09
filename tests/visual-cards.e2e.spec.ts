@@ -450,6 +450,19 @@ test.describe('Visual Cards 1080x1920, Paywall, Robokassa & pack5 Redeem E2E (re
 
     await verifyZipAndPdfArtifacts(zipBuffer, pdfBuffer);
 
+    // 6b. Verify /payment/success page shows verified READY download links and returns cleanly to /
+    await page.goto(
+      `/payment/success?OutSum=999.00&InvId=${createdOrder.invId}&Shp_orderId=${encodeURIComponent(createdOrder.orderId)}&Shp_tariff=pack5`,
+      { waitUntil: 'load' },
+    );
+    await expect(page.locator('[data-testid="payment-success-page"]')).toBeVisible();
+    await expect(page.locator('[data-testid="success-order-status"]')).toHaveText('READY');
+    await expect(page.locator('[data-testid="success-download-zip"]')).toBeVisible();
+    await expect(page.locator('[data-testid="success-download-pdf"]')).toBeVisible();
+    await expect(page.locator('[data-testid="success-promo-token"]')).toHaveText(promoToken);
+
+    await page.goto('/', { waitUntil: 'load' });
+
     // 7. Redeem pack5 promo token via UI on channel-sample.json
     await page
       .locator('[data-testid="file-input"]')

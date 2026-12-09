@@ -16,6 +16,7 @@ COPY apps/api/src ./apps/api/src
 COPY apps/api/assets ./apps/api/assets
 COPY apps/web/index.html apps/web/vite.config.ts ./apps/web/
 COPY apps/web/src ./apps/web/src
+COPY apps/web/public ./apps/web/public
 
 # Compile-time переменные для фронтенд-бандла Vite (только публичные поля, без секретов)
 ARG VITE_API_BASE_URL=""

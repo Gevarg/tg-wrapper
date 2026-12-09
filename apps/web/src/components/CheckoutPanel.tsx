@@ -1,56 +1,22 @@
 import { useCallback, useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import {
+  ACTIVE_ORDER_STORAGE_KEY,
   createOrder,
   getOrderDownloadUrl,
   getOrderStatus,
+  readStoredOrder,
   redeemPromoToken,
+  saveStoredOrder,
   type OrderStatusResponse,
+  type StoredOrderRef,
 } from '../lib/api';
 import type { CardTheme, StatsPayload, TariffType } from '../types/stats';
 import { ArrowRightIcon, CheckCircleIcon, DownloadIcon, GiftIcon } from './Icons';
-
-const ACTIVE_ORDER_STORAGE_KEY = 'tg_recap_active_order';
-
-interface StoredOrderRef {
-  orderId: string;
-  accessToken: string;
-}
 
 interface CheckoutPanelProps {
   stats: StatsPayload | null;
   theme: CardTheme;
   onNavigate: (path: string) => void;
-}
-
-function readStoredOrder(): StoredOrderRef | null {
-  try {
-    const raw = window.localStorage.getItem(ACTIVE_ORDER_STORAGE_KEY);
-    if (!raw) {
-      return null;
-    }
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      parsed &&
-      typeof parsed === 'object' &&
-      'orderId' in parsed &&
-      'accessToken' in parsed &&
-      typeof (parsed as StoredOrderRef).orderId === 'string' &&
-      typeof (parsed as StoredOrderRef).accessToken === 'string'
-    ) {
-      return parsed as StoredOrderRef;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return null;
-}
-
-function saveStoredOrder(ref: StoredOrderRef): void {
-  try {
-    window.localStorage.setItem(ACTIVE_ORDER_STORAGE_KEY, JSON.stringify(ref));
-  } catch {
-    // ignore storage errors
-  }
 }
 
 export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) {

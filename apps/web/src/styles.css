@@ -234,15 +234,6 @@ code {
   text-align: center;
 }
 
-.hero-brand-mark {
-  display: block;
-  margin: 0 auto 22px;
-  width: 56px;
-  height: 56px;
-  border-radius: 15px;
-  box-shadow: 0 10px 28px rgba(0, 136, 204, 0.38), 0 0 0 6px rgba(255, 255, 255, 0.55);
-}
-
 .hero-center h1 {
   margin: 0 0 18px;
   font-size: clamp(2.5rem, 5.6vw, 4.25rem);
@@ -1208,6 +1199,55 @@ code {
 /* Legal pages */
 .band--legal {
   padding: 36px 0 64px;
+}
+
+.payment-result-card h1 {
+  margin: 12px 0 12px;
+}
+
+.payment-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.payment-badge--success {
+  background: var(--spruce-soft);
+  color: var(--spruce);
+}
+
+.payment-badge--pending {
+  background: var(--tg-blue-soft);
+  color: var(--tg-blue-hover);
+}
+
+.payment-badge--fail {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.payment-meta-list {
+  list-style: none;
+  margin: 18px 0;
+  padding: 16px 18px !important;
+  border-radius: 14px;
+  background: #eef5fa;
+}
+
+.payment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.payment-support-note {
+  margin-top: 22px;
+  font-size: 0.86rem;
+  color: var(--text-muted);
 }
 
 .legal-doc {

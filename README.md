@@ -455,10 +455,10 @@ sudo certbot --nginx -d tg-wrapped-2026.online -d www.tg-wrapped-2026.online --a
 
 1. **Алгоритм расчёта хеша**: `SHA256` (должен совпадать с `ROBOKASSA_HASH_ALGO=sha256`).
 2. **ResultURL**: `https://tg-wrapped-2026.online/api/robokassa/result`
-   - Метод отсылки данных: `POST` (поддерживается и `GET`).
+   - Метод отсылки данных: `POST` или `GET` (поддерживаются оба метода).
    - Сервер проверяет подпись строго по **сырой строке `OutSum`**, поддерживает оба формата (`249.00` в тесте и `249.000000` в бою), обеспечивает идемпотентность по `InvId` и возвращает `OK{InvId}` с HTTP `200`.
-3. **SuccessURL**: `https://tg-wrapped-2026.online/` (метод `GET`).
-4. **FailURL**: `https://tg-wrapped-2026.online/` (метод `GET`).
+3. **SuccessURL**: `https://tg-wrapped-2026.online/payment/success` (метод `GET`).
+4. **FailURL**: `https://tg-wrapped-2026.online/payment/fail` (метод `GET`).
 5. **Фискализация для самозанятых (Робочеки)**:
    - Включите передачу чеков в приложении «Мой налог» в кабинете Robokassa.
    - Поле `Description` в платёжной ссылке автоматически очищается от спецсимволов и ограничивается 100 символами.
