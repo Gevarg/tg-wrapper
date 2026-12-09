@@ -1,0 +1,13 @@
+node_modules/
+dist/
+data/
+release/
+test-results/
+playwright-report/
+.env
+.agents/.harness-last-errors.log
+.agents/.harness-stop-count
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+mcp_*.ipynb

@@ -1,0 +1,56 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      DATABASE_PATH: /app/data/tg-recap.sqlite
+    volumes:
+      - tg_recap_data:/app/data
+    expose:
+      - "3001"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+      args:
+        # Пустое значение означает same-origin запросы на /api/* через Nginx
+        VITE_API_BASE_URL: ""
+        VITE_BRAND_DOMAIN: ${VITE_BRAND_DOMAIN:-tg-wrapped-2026.online}
+        VITE_SMZ_FULL_NAME: ${VITE_SMZ_FULL_NAME:-Геворгян Артур Арамович}
+        VITE_SMZ_INN: ${VITE_SMZ_INN:-463243548883}
+        VITE_SMZ_EMAIL: ${VITE_SMZ_EMAIL:-gevarg97@gmail.com}
+        VITE_SMZ_PHONE: ${VITE_SMZ_PHONE:-+7 999 605-57-36}
+        VITE_YANDEX_METRIKA_ID: ${VITE_YANDEX_METRIKA_ID:-}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      # По умолчанию слушаем localhost:8080 для внешнего Nginx + SSL (Let's Encrypt).
+      # Если внешний Nginx не используется, задайте WEB_BIND=80 в .env.
+      - "${WEB_BIND:-127.0.0.1:8080}:80"
+
+volumes:
+  tg_recap_data:

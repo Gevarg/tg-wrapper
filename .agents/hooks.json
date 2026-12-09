@@ -1,0 +1,46 @@
+{
+    "safety-and-mv3-guard": {
+        "enabled": true,
+        "PreToolUse": [
+            {
+                "matcher": "run_command|edit_file|write_file",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "./scripts/harness/pre-tool-guard.sh",
+                        "timeout": 10
+                    }
+                ]
+            }
+        ]
+    },
+    "post-edit-format-and-audit": {
+        "enabled": true,
+        "PostToolUse": [
+            {
+                "matcher": "edit_file|write_file",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "./scripts/harness/post-edit-check.sh",
+                        "timeout": 20
+                    }
+                ]
+            }
+        ]
+    },
+    "milestone-stop-gate": {
+        "enabled": true,
+        "Stop": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "./scripts/harness/stop-verify-gate.sh",
+                        "timeout": 180
+                    }
+                ]
+            }
+        ]
+    }
+}

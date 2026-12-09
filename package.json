@@ -1,0 +1,38 @@
+{
+  "name": "tg-recap-2026",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --workspace=@tg-recap/api\" \"npm run dev --workspace=@tg-recap/web\"",
+    "build": "npm run build --workspace=@tg-recap/api && npm run build --workspace=@tg-recap/web",
+    "build:release": "tsx scripts/build-release.ts",
+    "typecheck": "tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.worker.json --noEmit && tsc -p tsconfig.json --noEmit",
+    "lint": "eslint apps tests scripts",
+    "generate:fixtures": "tsx scripts/generate-fixtures.ts",
+    "check:secrets": "tsx scripts/check-bundle-secrets.ts",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/parser.unit.spec.ts",
+    "test:robokassa": "vitest run tests/robokassa.contract.spec.ts",
+    "test:bot": "vitest run tests/telegram-bot.contract.spec.ts",
+    "test:compliance": "playwright test tests/rf-compliance.spec.ts",
+    "test:e2e": "playwright test tests/visual-cards.e2e.spec.ts",
+    "test:all": "npm run test:unit && npm run test:robokassa && npm run test:bot && npm run test:compliance && npm run test:e2e",
+    "verify:all": "npm run typecheck && npm run lint && npm run build && npm run check:secrets && npm run test:all"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "@playwright/test": "^1.50.0",
+    "@types/node": "^24.0.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.18.0",
+    "globals": "^15.14.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.20.0",
+    "vitest": "^3.0.4"
+  }
+}
