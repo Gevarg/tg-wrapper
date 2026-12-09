@@ -130,7 +130,7 @@ export async function registerOrdersRoutes(
       const parsed = RedeemOrderSchema.safeParse(request.body);
       if (!parsed.success) {
         return reply.status(400).send({
-          error: 'Некорректные данные для активации промо-токена',
+          error: 'Некорректные данные для активации промо-кода',
           details: parsed.error.flatten(),
         });
       }
@@ -138,12 +138,12 @@ export async function registerOrdersRoutes(
       const redeemed = deps.repo.redeemPromoToken(parsed.data);
       if (redeemed.kind === 'insufficient_uses') {
         return reply.status(400).send({
-          error: `На промо-токене осталось ${redeemed.availableUses} генерац., а загружено ${redeemed.neededUses} чатов. Уберите лишние файлы или оформите новый заказ.`,
+          error: `На промо-коде осталось ${redeemed.availableUses} генерац., а загружено ${redeemed.neededUses} чатов. Уберите лишние файлы или оформите новый заказ.`,
         });
       }
       if (redeemed.kind === 'invalid_or_exhausted') {
         return reply.status(403).send({
-          error: 'Промо-токен недействителен или исчерпан',
+          error: 'Промо-код недействителен или исчерпан',
         });
       }
 

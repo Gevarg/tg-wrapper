@@ -147,7 +147,7 @@ export async function redeemPromoToken(input: {
   });
 
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response, 'Не удалось активировать промо-токен'));
+    throw new Error(await parseErrorMessage(response, 'Не удалось активировать промо-код'));
   }
 
   const json: unknown = await response.json();

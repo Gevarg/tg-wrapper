@@ -217,7 +217,7 @@ export function createTelegramBotService(deps: {
         '',
         `• <b>Разовый пакет (1 чат) — ${singleRub} ₽</b>\n7 PNG-сторис 1080×1920 без водяного знака, AI-психопортрет и номинации, единый PDF + ZIP.`,
         '',
-        `• <b>Командный (5 чатов) — ${pack5Rub} ₽ (−${discountPct}%)</b>\nТекущий разбор + промо-токен ещё на 4 чата.`,
+        `• <b>Командный (5 чатов) — ${pack5Rub} ₽ (−${discountPct}%)</b>\nТекущий разбор + промо-код ещё на 4 чата.`,
       ].join('\n'),
       { parseMode: 'HTML', inlineKeyboard: [[buildWebButton('✨ Собрать карточки')]] },
     );
@@ -245,7 +245,7 @@ export function createTelegramBotService(deps: {
 
     try {
       const promoLine = order.promoToken
-        ? `\n🎁 Промо-токен pack5 (осталось 4 активации): <code>${order.promoToken}</code>`
+        ? `\n🎁 Промо-код pack5 (осталось 4 активации): <code>${order.promoToken}</code>`
         : '';
 
       await api.sendMessage(
@@ -304,7 +304,7 @@ export function createTelegramBotService(deps: {
       return;
     }
 
-    const promoText = readyOrder.promoToken ? `\nПромо-токен: <code>${readyOrder.promoToken}</code>` : '';
+    const promoText = readyOrder.promoToken ? `\nПромо-код: <code>${readyOrder.promoToken}</code>` : '';
     await api.sendMessage(
       chatId,
       `Заказ <code>${readyOrder.id}</code> готов (${readyOrder.status}).${promoText}`,
@@ -455,12 +455,12 @@ export function createTelegramBotService(deps: {
       }
       const promo = deps.repo.getPromoToken(code);
       if (!promo || promo.remainingUses <= 0) {
-        await api.sendMessage(chatId, 'Промо-токен не найден или уже исчерпан.');
+        await api.sendMessage(chatId, 'Промо-код не найден или уже исчерпан.');
         return;
       }
       await api.sendMessage(
         chatId,
-        `🎁 Промо-токен <code>${escapeHtml(promo.token)}</code> активен. Осталось генераций: <b>${promo.remainingUses}</b>.\nАктивировать можно на сайте: ${webUrl}`,
+        `🎁 Промо-код <code>${escapeHtml(promo.token)}</code> активен. Осталось генераций: <b>${promo.remainingUses}</b>.\nАктивировать можно на сайте: ${webUrl}`,
         { parseMode: 'HTML', disableWebPagePreview: true },
       );
       return;
@@ -525,7 +525,7 @@ export function createTelegramBotService(deps: {
       { command: 'start', description: 'Главное меню и старт' },
       { command: 'guide', description: 'Как выгрузить result.json' },
       { command: 'price', description: 'Тарифы (249 ₽ / 999 ₽)' },
-      { command: 'promo', description: 'Проверить промо-токен pack5' },
+      { command: 'promo', description: 'Проверить промо-код pack5' },
       { command: 'legal', description: 'Оферта, ПДн и реквизиты' },
     ]).catch((err) => deps.logger.warn({ err }, 'Telegram setMyCommands failed'));
 

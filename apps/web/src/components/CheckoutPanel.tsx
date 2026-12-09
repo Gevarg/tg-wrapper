@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import {
   ACTIVE_ORDER_STORAGE_KEY,
   createOrder,
@@ -61,6 +61,8 @@ export function CheckoutPanel({ uploadedItems, theme, onNavigate }: CheckoutPane
   const [promoInput, setPromoInput] = useState('');
   const [isRedeeming, setIsRedeeming] = useState(false);
   const [redeemError, setRedeemError] = useState<string | null>(null);
+  const [redeemSuccess, setRedeemSuccess] = useState<string | null>(null);
+  const orderCardRef = useRef<HTMLDivElement | null>(null);
 
   const refreshStatus = useCallback(
     async (orderId: string, accessToken: string, silent = false) => {
@@ -203,6 +205,7 @@ export function CheckoutPanel({ uploadedItems, theme, onNavigate }: CheckoutPane
   const handleRedeemSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setRedeemError(null);
+    setRedeemSuccess(null);
 
     if (!stats) {
       setRedeemError('Сначала загрузите файл result.json выше.');
@@ -210,7 +213,7 @@ export function CheckoutPanel({ uploadedItems, theme, onNavigate }: CheckoutPane
     }
 
     if (promoInput.trim().length < 8) {
-      setRedeemError('Введите корректный промо-токен (от 8 символов).');
+      setRedeemError('Введите корректный промо-код (от 8 символов).');
       return;
     }
 
@@ -230,8 +233,14 @@ export function CheckoutPanel({ uploadedItems, theme, onNavigate }: CheckoutPane
 
       const fullStatus = await getOrderStatus(redeemed.orderId, redeemed.accessToken);
       setOrderStatus(fullStatus);
+      setRedeemSuccess(
+        `Промо-код активирован! Осталось генераций: ${redeemed.remainingUses}. Файлы готовы к скачиванию ниже.`,
+      );
+      window.setTimeout(() => {
+        orderCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
     } catch (err) {
-      setRedeemError(err instanceof Error ? err.message : 'Ошибка активации токена');
+      setRedeemError(err instanceof Error ? err.message : 'Ошибка активации промо-кода');
     } finally {
       setIsRedeeming(false);
     }
@@ -316,8 +325,8 @@ export function CheckoutPanel({ uploadedItems, theme, onNavigate }: CheckoutPane
                   {remainingPromoAfterPack5 === 0
                     ? 'Все 5 загруженных чатов сразу в одном архиве (лимит пакета 5/5).'
                     : effectiveCount === 1
-                      ? 'Текущий разбор + промо-токен ещё на 4 чата.'
-                      : `Все ${pluralChatsRu(effectiveCount)} сразу + промо-токен ещё на ${pluralChatsRu(remainingPromoAfterPack5)}.`}
+                      ? 'Текущий разбор + промо-код ещё на 4 чата.'
+                      : `Все ${pluralChatsRu(effectiveCount)} сразу + промо-код ещё на ${pluralChatsRu(remainingPromoAfterPack5)}.`}
                 </div>
               </button>
             </div>
@@ -384,18 +393,18 @@ export function CheckoutPanel({ uploadedItems, theme, onNavigate }: CheckoutPane
           <div className="redeem-box">
             <div className="redeem-title-row">
               <GiftIcon />
-              <h3>Промо-токен pack5</h3>
+              <h3>Промо-код pack5</h3>
             </div>
             <p className="redeem-desc">
               {uploadedCount > 1
-                ? `Загружено ${pluralChatsRu(uploadedCount)} — с промо-токена спишется ${pluralGenerationsRu(uploadedCount)}.`
-                : 'Уже купили пакет на 5 чатов? Введите токен для активации.'}
+                ? `Загружено ${pluralChatsRu(uploadedCount)} — с промо-кода спишется ${pluralGenerationsRu(uploadedCount)}.`
+                : 'Уже купили пакет на 5 чатов? Введите промо-код для активации.'}
             </p>
 
             <form onSubmit={handleRedeemSubmit}>
               <div className="form-field">
                 <label htmlFor="promo-token-input" className="form-label">
-                  Код токена
+                  Ваш промо-код
                 </label>
                 <input
                   id="promo-token-input"
@@ -414,20 +423,26 @@ export function CheckoutPanel({ uploadedItems, theme, onNavigate }: CheckoutPane
                 </div>
               )}
 
+              {redeemSuccess && (
+                <div className="alert alert--success" role="status" data-testid="redeem-success">
+                  {redeemSuccess}
+                </div>
+              )}
+
               <button
                 type="submit"
                 className="btn btn--secondary btn--pill btn--full"
                 disabled={!stats || isRedeeming || promoInput.trim().length < 8}
                 data-testid="promo-submit"
               >
-                {isRedeeming ? 'Активация…' : 'Активировать токен'}
+                {isRedeeming ? 'Генерируем пакет… (~10–20 сек)' : 'Активировать промо-код'}
               </button>
             </form>
           </div>
         </div>
 
         {activeOrderRef && orderStatus && (
-          <div className="order-status-card" data-testid="order-status-card">
+          <div ref={orderCardRef} className="order-status-card" data-testid="order-status-card">
             <div className="order-status-header">
               <div>
                 <strong>Заказ:</strong> <span className="mono-code">{orderStatus.orderId}</span>
@@ -477,7 +492,7 @@ export function CheckoutPanel({ uploadedItems, theme, onNavigate }: CheckoutPane
 
                 {orderStatus.promoToken && (
                   <div style={{ marginTop: 10, fontSize: '0.92rem' }}>
-                    Промо-токен <strong>pack5</strong> (осталось:{' '}
+                    Промо-код <strong>pack5</strong> (осталось:{' '}
                     {orderStatus.promoRemainingUses ?? 0}):{' '}
                     <span className="mono-code" data-testid="promo-token-value">
                       {orderStatus.promoToken}
@@ -500,7 +515,7 @@ export function CheckoutPanel({ uploadedItems, theme, onNavigate }: CheckoutPane
 
                 {orderStatus.promoToken && (
                   <div style={{ marginTop: 10, fontSize: '0.92rem' }}>
-                    Промо-токен <strong>pack5</strong> (осталось:{' '}
+                    Промо-код <strong>pack5</strong> (осталось:{' '}
                     {orderStatus.promoRemainingUses ?? 0}):{' '}
                     <span className="mono-code" data-testid="promo-token-value">
                       {orderStatus.promoToken}
@@ -519,7 +534,7 @@ export function CheckoutPanel({ uploadedItems, theme, onNavigate }: CheckoutPane
                     data-testid="download-zip-link"
                   >
                     <DownloadIcon />
-                    <span>Скачать ZIP ({7 * (orderStatus.chatCount ?? 1)} PNG 1080×1920)</span>
+                    <span>Скачать ZIP</span>
                   </a>
                   <a
                     href={getOrderDownloadUrl(
@@ -531,7 +546,7 @@ export function CheckoutPanel({ uploadedItems, theme, onNavigate }: CheckoutPane
                     data-testid="download-pdf-link"
                   >
                     <DownloadIcon />
-                    <span>Скачать PDF ({7 * (orderStatus.chatCount ?? 1)} стр.)</span>
+                    <span>Скачать PDF</span>
                   </a>
                 </div>
               </>

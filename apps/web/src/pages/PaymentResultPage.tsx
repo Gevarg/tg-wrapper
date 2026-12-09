@@ -255,7 +255,7 @@ export function PaymentResultPage({ mode, onNavigate }: PaymentResultPageProps) 
 
               {orderStatus?.promoToken && (
                 <div style={{ marginTop: 12, fontSize: '0.93rem' }}>
-                  Промо-токен <strong>pack5</strong> (осталось генераций:{' '}
+                  Промо-код <strong>pack5</strong> (осталось генераций:{' '}
                   {orderStatus.promoRemainingUses ?? 0}):{' '}
                   <span className="mono-code" data-testid="success-promo-token">
                     {orderStatus.promoToken}
@@ -275,7 +275,7 @@ export function PaymentResultPage({ mode, onNavigate }: PaymentResultPageProps) 
 
               {orderStatus?.promoToken && (
                 <div style={{ marginTop: 12, fontSize: '0.93rem' }}>
-                  Промо-токен <strong>pack5</strong> (осталось генераций:{' '}
+                  Промо-код <strong>pack5</strong> (осталось генераций:{' '}
                   {orderStatus.promoRemainingUses ?? 0}):{' '}
                   <span className="mono-code" data-testid="success-promo-token">
                     {orderStatus.promoToken}
@@ -290,7 +290,7 @@ export function PaymentResultPage({ mode, onNavigate }: PaymentResultPageProps) 
                   data-testid="success-download-zip"
                 >
                   <DownloadIcon />
-                  <span>Скачать ZIP (7 PNG 1080×1920)</span>
+                  <span>Скачать ZIP</span>
                 </a>
                 <a
                   href={getOrderDownloadUrl(storedRef.orderId, storedRef.accessToken, 'pdf')}
@@ -298,7 +298,7 @@ export function PaymentResultPage({ mode, onNavigate }: PaymentResultPageProps) 
                   data-testid="success-download-pdf"
                 >
                   <DownloadIcon />
-                  <span>Скачать PDF (7 стр.)</span>
+                  <span>Скачать PDF</span>
                 </a>
               </div>
             </>
