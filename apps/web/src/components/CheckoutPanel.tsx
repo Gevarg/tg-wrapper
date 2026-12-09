@@ -36,19 +36,30 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
   const [isRedeeming, setIsRedeeming] = useState(false);
   const [redeemError, setRedeemError] = useState<string | null>(null);
 
-  const refreshStatus = useCallback(async (orderId: string, accessToken: string) => {
-    setIsRefreshing(true);
-    try {
-      const status = await getOrderStatus(orderId, accessToken);
-      setOrderStatus(status);
-      setCheckoutError(null);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Ошибка проверки заказа';
-      setCheckoutError(msg);
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, []);
+  const refreshStatus = useCallback(
+    async (orderId: string, accessToken: string, silent = false) => {
+      if (!silent) {
+        setIsRefreshing(true);
+      }
+      try {
+        const status = await getOrderStatus(orderId, accessToken);
+        setOrderStatus(status);
+        if (!silent) {
+          setCheckoutError(null);
+        }
+      } catch (err) {
+        if (!silent) {
+          const msg = err instanceof Error ? err.message : 'Ошибка проверки заказа';
+          setCheckoutError(msg);
+        }
+      } finally {
+        if (!silent) {
+          setIsRefreshing(false);
+        }
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -76,6 +87,42 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
         });
     }
   }, [refreshStatus]);
+
+  useEffect(() => {
+    if (!activeOrderRef) {
+      return;
+    }
+    if (orderStatus?.status === 'READY') {
+      return;
+    }
+
+    let attempts = 0;
+    const poll = () => {
+      attempts += 1;
+      if (attempts > 120) {
+        window.clearInterval(timer);
+        return;
+      }
+      void refreshStatus(activeOrderRef.orderId, activeOrderRef.accessToken, true);
+    };
+
+    const timer = window.setInterval(poll, 2_500);
+
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshStatus(activeOrderRef.orderId, activeOrderRef.accessToken, true);
+      }
+    };
+
+    window.addEventListener('focus', handleFocusOrVisible);
+    document.addEventListener('visibilitychange', handleFocusOrVisible);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', handleFocusOrVisible);
+      document.removeEventListener('visibilitychange', handleFocusOrVisible);
+    };
+  }, [activeOrderRef, orderStatus?.status, refreshStatus]);
 
   const handleCheckoutSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -169,6 +216,7 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
   };
 
   const isPaid = orderStatus?.status === 'PAID' || orderStatus?.status === 'READY';
+  const isReady = orderStatus?.status === 'READY';
 
   return (
     <section
@@ -349,25 +397,49 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
             </div>
 
             {!isPaid && paymentUrl && (
-              <div className="actions-row">
-                <a
-                  href={paymentUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn--primary btn--pill"
-                  data-testid="payment-link"
-                >
-                  <span>Перейти к оплате в Robokassa</span>
-                  <ArrowRightIcon />
-                </a>
-              </div>
+              <>
+                <div className="actions-row">
+                  <a
+                    href={paymentUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn--primary btn--pill"
+                    data-testid="payment-link"
+                  >
+                    <span>Перейти к оплате в Robokassa</span>
+                    <ArrowRightIcon />
+                  </a>
+                </div>
+                <p className="checkout-helper" style={{ marginTop: 10 }}>
+                  После оплаты форма обновится автоматически — обновлять страницу не нужно.
+                </p>
+              </>
             )}
 
-            {isPaid && (
+            {isPaid && !isReady && (
+              <>
+                <div className="alert alert--info" style={{ marginTop: 12 }}>
+                  Оплата подтверждена! Собираем AI-разбор и 7 HD-карточек 1080×1920 — ссылки на
+                  скачивание появятся здесь автоматически через несколько секунд…
+                </div>
+
+                {orderStatus.promoToken && (
+                  <div style={{ marginTop: 10, fontSize: '0.92rem' }}>
+                    Промо-токен <strong>pack5</strong> (осталось:{' '}
+                    {orderStatus.promoRemainingUses ?? 0}):{' '}
+                    <span className="mono-code" data-testid="promo-token-value">
+                      {orderStatus.promoToken}
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+
+            {isReady && (
               <>
                 <div className="alert alert--success" style={{ marginTop: 12 }}>
                   <CheckCircleIcon style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
-                  Оплата подтверждена! Пакет из 7 HD-карточек готов к скачиванию.
+                  Готово! Архив ZIP из 7 HD-карточек 1080×1920 и PDF сформированы.
                 </div>
 
                 {orderStatus.promoToken && (

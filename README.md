@@ -97,7 +97,7 @@ cp .env.example .env
 | `VITE_BRAND_DOMAIN` | Домен бренда на водяном знаке превью и в документах | `tg-wrapped-2026.online` |
 | `VITE_SMZ_FULL_NAME` | ФИО самозанятого для подвала и оферты | `Геворгян Артур Арамович` |
 | `VITE_SMZ_INN` | ИНН самозанятого (12 цифр) | `463243548883` |
-| `VITE_SMZ_EMAIL` | Контактный email для подвала и оферты | `gevarg97@gmail.com` |
+| `VITE_SMZ_EMAIL` | Контактный email для подвала и оферты | `support@tg-wrapped-2026.online` |
 | `VITE_SMZ_PHONE` | Контактный телефон для подвала и оферты | `+7 999 608-95-31` |
 | `VITE_YANDEX_METRIKA_ID` | ID счётчика Яндекс Метрики (пусто = полностью отключена) | `""` |
 
@@ -228,7 +228,7 @@ VITE_API_BASE_URL=
 VITE_BRAND_DOMAIN=tg-wrapped-2026.online
 VITE_SMZ_FULL_NAME=Геворгян Артур Арамович
 VITE_SMZ_INN=463243548883
-VITE_SMZ_EMAIL=gevarg97@gmail.com
+VITE_SMZ_EMAIL=support@tg-wrapped-2026.online
 VITE_SMZ_PHONE=+7 999 608-95-31
 VITE_YANDEX_METRIKA_ID=
 ```
@@ -292,7 +292,7 @@ sudo ln -s /etc/nginx/sites-available/tg-recap /etc/nginx/sites-enabled/tg-recap
 sudo nginx -t && sudo systemctl reload nginx
 
 # Выпуск SSL-сертификата Let's Encrypt и автоматический редирект HTTP -> HTTPS
-sudo certbot --nginx -d tg-wrapped-2026.online -d www.tg-wrapped-2026.online --agree-tos -m gevarg97@gmail.com --redirect
+sudo certbot --nginx -d tg-wrapped-2026.online -d www.tg-wrapped-2026.online --agree-tos -m support@tg-wrapped-2026.online --redirect
 ```
 
 Проверка автообновления сертификатов:
@@ -337,7 +337,7 @@ VITE_API_BASE_URL=
 VITE_BRAND_DOMAIN=tg-wrapped-2026.online
 VITE_SMZ_FULL_NAME=Геворгян Артур Арамович
 VITE_SMZ_INN=463243548883
-VITE_SMZ_EMAIL=gevarg97@gmail.com
+VITE_SMZ_EMAIL=support@tg-wrapped-2026.online
 VITE_SMZ_PHONE=+7 999 608-95-31
 VITE_YANDEX_METRIKA_ID=
 # + боевые ключи ROBOKASSA_* и PROXYAPI_KEY
@@ -444,7 +444,7 @@ EOF
 sudo ln -s /etc/nginx/sites-available/tg-recap /etc/nginx/sites-enabled/tg-recap
 sudo nginx -t && sudo systemctl reload nginx
 
-sudo certbot --nginx -d tg-wrapped-2026.online -d www.tg-wrapped-2026.online --agree-tos -m gevarg97@gmail.com --redirect
+sudo certbot --nginx -d tg-wrapped-2026.online -d www.tg-wrapped-2026.online --agree-tos -m support@tg-wrapped-2026.online --redirect
 ```
 
 ---

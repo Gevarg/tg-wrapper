@@ -51,16 +51,22 @@ export function PaymentResultPage({ mode, onNavigate }: PaymentResultPageProps) 
   const [statusError, setStatusError] = useState<string | null>(null);
   const [isChecking, setIsChecking] = useState(false);
 
-  const checkOrder = useCallback(async (ref: StoredOrderRef) => {
-    setIsChecking(true);
+  const checkOrder = useCallback(async (ref: StoredOrderRef, silent = false) => {
+    if (!silent) {
+      setIsChecking(true);
+    }
     try {
       const nextStatus = await getOrderStatus(ref.orderId, ref.accessToken);
       setOrderStatus(nextStatus);
       setStatusError(null);
     } catch (err) {
-      setStatusError(err instanceof Error ? err.message : 'Не удалось проверить статус заказа.');
+      if (!silent) {
+        setStatusError(err instanceof Error ? err.message : 'Не удалось проверить статус заказа.');
+      }
     } finally {
-      setIsChecking(false);
+      if (!silent) {
+        setIsChecking(false);
+      }
     }
   }, []);
 
@@ -75,24 +81,35 @@ export function PaymentResultPage({ mode, onNavigate }: PaymentResultPageProps) 
     if (mode !== 'success' || !storedRef) {
       return;
     }
-    if (orderStatus && (orderStatus.status === 'PAID' || orderStatus.status === 'READY')) {
+    if (orderStatus?.status === 'READY') {
       return;
     }
 
     let attempts = 0;
     const timer = window.setInterval(() => {
       attempts += 1;
-      if (attempts >= 12) {
+      if (attempts >= 60) {
         window.clearInterval(timer);
         return;
       }
-      void checkOrder(storedRef);
-    }, 2_500);
+      void checkOrder(storedRef, true);
+    }, 2_000);
+
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void checkOrder(storedRef, true);
+      }
+    };
+
+    window.addEventListener('focus', handleFocusOrVisible);
+    document.addEventListener('visibilitychange', handleFocusOrVisible);
 
     return () => {
       window.clearInterval(timer);
+      window.removeEventListener('focus', handleFocusOrVisible);
+      document.removeEventListener('visibilitychange', handleFocusOrVisible);
     };
-  }, [mode, storedRef, orderStatus, checkOrder]);
+  }, [mode, storedRef, orderStatus?.status, checkOrder]);
 
   const handleLinkClick = (targetPath: string) => (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
@@ -103,6 +120,7 @@ export function PaymentResultPage({ mode, onNavigate }: PaymentResultPageProps) 
   };
 
   const isPaid = orderStatus?.status === 'PAID' || orderStatus?.status === 'READY';
+  const isReady = orderStatus?.status === 'READY';
 
   if (mode === 'fail') {
     return (
@@ -195,9 +213,11 @@ export function PaymentResultPage({ mode, onNavigate }: PaymentResultPageProps) 
           </span>
 
           <h1>
-            {isPaid
+            {isReady
               ? 'Ваш HD-пакет «Итоги 2026» готов'
-              : 'Проверяем подтверждение оплаты…'}
+              : isPaid
+                ? 'Собираем ваш HD-пакет и AI-разбор…'
+                : 'Проверяем подтверждение оплаты…'}
           </h1>
 
           {(meta.invId || meta.outSum || orderStatus) && (
@@ -225,7 +245,27 @@ export function PaymentResultPage({ mode, onNavigate }: PaymentResultPageProps) 
             </ul>
           )}
 
-          {storedRef && isPaid && (
+          {storedRef && isPaid && !isReady && (
+            <>
+              <div className="alert alert--info">
+                Платёж подтверждён сервером! Прямо сейчас формируются AI-психопортрет и 7
+                HD-карточек 1080×1920 — кнопки скачивания появятся здесь автоматически через
+                несколько секунд.
+              </div>
+
+              {orderStatus?.promoToken && (
+                <div style={{ marginTop: 12, fontSize: '0.93rem' }}>
+                  Промо-токен <strong>pack5</strong> (осталось генераций:{' '}
+                  {orderStatus.promoRemainingUses ?? 0}):{' '}
+                  <span className="mono-code" data-testid="success-promo-token">
+                    {orderStatus.promoToken}
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+
+          {storedRef && isReady && (
             <>
               <div className="alert alert--success">
                 <CheckCircleIcon style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
