@@ -181,8 +181,8 @@ export async function generateAiSummary(
     'Ты остроумный редактор итогов года Telegram. Отвечай СТРОГО валидным JSON без markdown-обёртки ' +
     'со следующими полями: ' +
     '{"archetype": string (2..80), "summary": string (10..450), ' +
-    '"nominations": [{"title": string (2..60), "winner": string (1..80), "reason": string (4..160)}] (2..5 элементов), ' +
-    '"roast": string (10..320)}. Язык: русский, доброжелательная ирония без оскорблений.';
+    '"nominations": [{"title": string (2..60), "winner": string (1..80), "reason": string (4..150)}] (2..5 элементов), ' +
+    '"roast": string (10..300)}. Язык: русский, доброжелательная ирония без оскорблений, всегда заканчивай мысль полностью.';
 
   try {
     const response = await fetch(endpoint, {
