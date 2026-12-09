@@ -81,6 +81,23 @@ const NGINX_SITE_CONF = `server {
         try_files $uri =404;
     }
 
+    location = /llms.txt {
+        default_type text/plain;
+        charset utf-8;
+        add_header Cache-Control "public, max-age=3600";
+        try_files $uri =404;
+    }
+
+    location = /robots.txt {
+        add_header Cache-Control "public, max-age=3600";
+        try_files $uri =404;
+    }
+
+    location = /sitemap.xml {
+        add_header Cache-Control "public, max-age=3600";
+        try_files $uri =404;
+    }
+
     location /api/ {
         proxy_pass http://127.0.0.1:3001;
         proxy_http_version 1.1;

@@ -46,10 +46,19 @@ test.describe('RF 152-FZ & Robokassa Moderation Compliance (Layer 5)', () => {
       await page.goto(route, { waitUntil: 'load' });
       await expect(page.locator('footer[data-testid="site-footer"]')).toBeVisible();
 
-      // No external stylesheet or font CDN links in DOM
-      const externalFontLinks = await page.evaluate(() => {
+      // No external stylesheet or font CDN links in DOM (only own-domain <link rel="canonical"> allowed)
+      const brandDomain = process.env.VITE_BRAND_DOMAIN?.trim() || 'tg-wrapped-2026.online';
+      const externalFontLinks = await page.evaluate((ownOrigin) => {
         const links = Array.from(document.querySelectorAll('link[href]'));
         return links
+          .filter((el) => {
+            const rel = (el.getAttribute('rel') ?? '').toLowerCase();
+            const href = el.getAttribute('href') ?? '';
+            if (rel === 'canonical' && href.startsWith(ownOrigin)) {
+              return false;
+            }
+            return true;
+          })
           .map((el) => el.getAttribute('href') ?? '')
           .filter(
             (href) =>
@@ -58,7 +67,7 @@ test.describe('RF 152-FZ & Robokassa Moderation Compliance (Layer 5)', () => {
               href.startsWith('http://') ||
               href.startsWith('https://'),
           );
-      });
+      }, `https://${brandDomain}`);
       expect(
         externalFontLinks,
         `External links found on ${route}: ${externalFontLinks.join(', ')}`,

@@ -4,7 +4,27 @@ import { HomePage } from './pages/HomePage';
 import { OfferPage } from './pages/OfferPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 
-function normalizeRoute(pathname: string): '/' | '/offer' | '/privacy' {
+type AppRoute = '/' | '/offer' | '/privacy';
+
+const ROUTE_SEO: Record<AppRoute, { title: string; description: string }> = {
+  '/': {
+    title: 'Итоги года 2026 в Telegram — карточки-сторис и AI-разбор чата | tg-wrapped-2026.online',
+    description:
+      'Создайте итоги года 2026 для Telegram-канала или рабочего чата: локальный разбор result.json в браузере без отправки переписки на сервер, 5 сторис-карточек 9:16, 7 HD PNG 1080×1920, AI-психопортрет, PDF и ZIP от 249 ₽.',
+  },
+  '/offer': {
+    title: 'Публичная оферта — Итоги года 2026 в Telegram',
+    description:
+      'Публичная оферта о заключении договора об оказании цифровых услуг генерации карточек Итоги года 2026 для Telegram (самозанятый Геворгян Артур Арамович).',
+  },
+  '/privacy': {
+    title: 'Политика обработки ПДн (152-ФЗ) — Итоги года 2026 в Telegram',
+    description:
+      'Политика конфиденциальности и обработки персональных данных сервиса tg-wrapped-2026.online в соответствии с 152-ФЗ РФ.',
+  },
+};
+
+function normalizeRoute(pathname: string): AppRoute {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/offer') {
     return '/offer';
@@ -16,9 +36,25 @@ function normalizeRoute(pathname: string): '/' | '/offer' | '/privacy' {
 }
 
 export function App() {
-  const [route, setRoute] = useState<'/' | '/offer' | '/privacy'>(() =>
+  const [route, setRoute] = useState<AppRoute>(() =>
     normalizeRoute(window.location.pathname),
   );
+
+  useEffect(() => {
+    const seo = ROUTE_SEO[route];
+    document.title = seo.title;
+
+    const metaDesc = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (metaDesc) {
+      metaDesc.setAttribute('content', seo.description);
+    }
+
+    const brandDomain = (import.meta.env.VITE_BRAND_DOMAIN || 'tg-wrapped-2026.online').trim();
+    const canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonicalEl) {
+      canonicalEl.setAttribute('href', `https://${brandDomain}${route === '/' ? '/' : route}`);
+    }
+  }, [route]);
 
   useEffect(() => {
     const handlePopState = () => {

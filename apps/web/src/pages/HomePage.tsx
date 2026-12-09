@@ -3,6 +3,7 @@ import brandIconUrl from '../assets/brand-icon.png';
 import { PREVIEW_HEIGHT, PREVIEW_WIDTH, renderPreviewCard } from '../canvas/renderPreviewCards';
 import { CheckoutPanel } from '../components/CheckoutPanel';
 import { DropZone } from '../components/DropZone';
+import { GeoFaqSection } from '../components/GeoFaqSection';
 import { PreviewGallery } from '../components/PreviewGallery';
 import { DEMO_PREVIEW_STATS } from '../data/demoStats';
 import type { CardTheme, StatsPayload } from '../types/stats';
@@ -166,6 +167,8 @@ export function HomePage({ onNavigate }: HomePageProps) {
       />
 
       <CheckoutPanel stats={stats} theme={theme} onNavigate={onNavigate} />
+
+      <GeoFaqSection />
     </>
   );
 }

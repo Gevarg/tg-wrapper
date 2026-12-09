@@ -13,14 +13,16 @@
     "typecheck": "tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.worker.json --noEmit && tsc -p tsconfig.json --noEmit",
     "lint": "eslint apps tests scripts",
     "generate:fixtures": "tsx scripts/generate-fixtures.ts",
+    "generate:og": "tsx scripts/generate-og-image.ts",
     "check:secrets": "tsx scripts/check-bundle-secrets.ts",
     "test": "vitest run",
     "test:unit": "vitest run tests/parser.unit.spec.ts",
     "test:robokassa": "vitest run tests/robokassa.contract.spec.ts",
     "test:bot": "vitest run tests/telegram-bot.contract.spec.ts",
     "test:compliance": "playwright test tests/rf-compliance.spec.ts",
+    "test:seo": "playwright test tests/geo-seo.spec.ts",
     "test:e2e": "playwright test tests/visual-cards.e2e.spec.ts",
-    "test:all": "npm run test:unit && npm run test:robokassa && npm run test:bot && npm run test:compliance && npm run test:e2e",
+    "test:all": "npm run test:unit && npm run test:robokassa && npm run test:bot && npm run test:compliance && npm run test:seo && npm run test:e2e",
     "verify:all": "npm run typecheck && npm run lint && npm run build && npm run check:secrets && npm run test:all"
   },
   "devDependencies": {

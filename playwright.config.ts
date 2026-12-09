@@ -6,7 +6,7 @@ const PUBLIC_WEB_URL = process.env.PUBLIC_WEB_URL ?? `http://127.0.0.1:${WEB_POR
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: ['**/rf-compliance.spec.ts', '**/visual-cards.e2e.spec.ts'],
+  testMatch: ['**/rf-compliance.spec.ts', '**/geo-seo.spec.ts', '**/visual-cards.e2e.spec.ts'],
   timeout: 60_000,
   fullyParallel: false,
   workers: 1,
