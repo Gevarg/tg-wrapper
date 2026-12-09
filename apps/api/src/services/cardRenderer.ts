@@ -23,50 +23,15 @@ export interface RenderedCard {
 }
 
 type SatoriElement = Parameters<typeof satori>[0];
-
 type StyleValue = string | number;
 type SatoriStyle = Record<string, StyleValue>;
 type SatoriChild = SatoriElement | string | number | null | undefined | false;
 
-function el(
-  type: 'div' | 'span',
-  style: SatoriStyle,
-  children?: SatoriChild | SatoriChild[],
-): SatoriElement {
-  const normalizedChildren = Array.isArray(children)
-    ? children.filter((c): c is SatoriElement | string | number => c !== null && c !== undefined && c !== false)
-    : children;
-
-  const node = {
-    type,
-    key: null,
-    props: {
-      style,
-      children:
-        Array.isArray(normalizedChildren) && normalizedChildren.length === 1
-          ? normalizedChildren[0]
-          : normalizedChildren,
-    },
-  };
-
-  return node as unknown as SatoriElement;
-}
+const CONTENT_PAD = 64;
+const CONTENT_W = CARD_WIDTH - CONTENT_PAD * 2; // 952px (exact 2x of 476px preview content width)
+const BRAND_DOMAIN = 'tg-wrapped-2026.online';
 
 const GRAPHEME_SEGMENTER = new Intl.Segmenter('ru', { granularity: 'grapheme' });
-
-function truncateGraphemes(text: string, maxGraphemes: number): string {
-  const normalized = text.replace(/\s+/g, ' ').trim();
-  if (!normalized) return '';
-  const graphemes = Array.from(GRAPHEME_SEGMENTER.segment(normalized), (part) => part.segment);
-  if (graphemes.length <= maxGraphemes) {
-    return normalized;
-  }
-  return `${graphemes.slice(0, Math.max(1, maxGraphemes - 1)).join('')}…`;
-}
-
-function formatNumberRu(n: number): string {
-  return new Intl.NumberFormat('ru-RU').format(Math.round(n));
-}
 
 const WEEKDAY_NAMES_FULL = [
   'Понедельник',
@@ -78,70 +43,77 @@ const WEEKDAY_NAMES_FULL = [
   'Воскресенье',
 ] as const;
 
-const MONTH_NAMES_SHORT = [
-  'Янв',
-  'Фев',
-  'Мар',
-  'Апр',
-  'Май',
-  'Июн',
-  'Июл',
-  'Авг',
-  'Сен',
-  'Окт',
-  'Ноя',
-  'Дек',
-] as const;
+const MONTH_NAMES_SINGLE = ['Я', 'Ф', 'М', 'А', 'М', 'И', 'И', 'А', 'С', 'О', 'Н', 'Д'] as const;
 
 interface ThemePalette {
-  background: string;
-  surface: string;
-  surfaceAlt: string;
-  border: string;
+  id: CardTheme;
+  bgStart: string;
+  bgMid: string;
+  bgEnd: string;
+  cardBg: string;
+  cardBorder: string;
   textPrimary: string;
   textSecondary: string;
   accent: string;
   accentSecondary: string;
   accentTextOnFill: string;
-  barTrack: string;
+  badgeBg: string;
+  badgeText: string;
+  chartBar: string;
+  chartBarPeak: string;
 }
 
 const THEME_PALETTES: Record<CardTheme, ThemePalette> = {
-  dark_neon: {
-    background: 'linear-gradient(160deg, #070B14 0%, #0F172A 52%, #131B2E 100%)',
-    surface: 'rgba(15, 23, 42, 0.90)',
-    surfaceAlt: 'rgba(30, 41, 59, 0.78)',
-    border: 'rgba(56, 189, 248, 0.36)',
-    textPrimary: '#F8FAFC',
-    textSecondary: '#94A3B8',
-    accent: '#38BDF8',
-    accentSecondary: '#A855F7',
-    accentTextOnFill: '#082F49',
-    barTrack: 'rgba(148, 163, 184, 0.18)',
-  },
-  office_minimal: {
-    background: '#F8FAFC',
-    surface: '#FFFFFF',
-    surfaceAlt: '#F1F5F9',
-    border: '#CBD5E1',
-    textPrimary: '#0F172A',
-    textSecondary: '#475569',
-    accent: '#2563EB',
-    accentSecondary: '#0EA5E9',
-    accentTextOnFill: '#FFFFFF',
-    barTrack: '#E2E8F0',
-  },
   new_year_gradient: {
-    background: 'linear-gradient(155deg, #0B2E26 0%, #14493B 50%, #09211B 100%)',
-    surface: 'rgba(7, 29, 24, 0.72)',
-    surfaceAlt: 'rgba(18, 66, 54, 0.72)',
-    border: 'rgba(252, 211, 77, 0.38)',
+    id: 'new_year_gradient',
+    bgStart: '#0B2E26',
+    bgMid: '#14493B',
+    bgEnd: '#09211B',
+    cardBg: 'rgba(7, 29, 24, 0.66)',
+    cardBorder: 'rgba(252, 211, 77, 0.36)',
     textPrimary: '#FFFDF7',
     textSecondary: '#C7E0D7',
     accent: '#FCD34D',
     accentSecondary: '#FB7185',
     accentTextOnFill: '#09211B',
-    barTrack: 'rgba(255, 253, 247, 0.18)',
+    badgeBg: 'rgba(252, 211, 77, 0.18)',
+    badgeText: '#FDE68A',
+    chartBar: 'rgba(255, 253, 247, 0.20)',
+    chartBarPeak: '#FCD34D',
+  },
+  dark_neon: {
+    id: 'dark_neon',
+    bgStart: '#060917',
+    bgMid: '#0D1530',
+    bgEnd: '#141132',
+    cardBg: 'rgba(13, 20, 44, 0.76)',
+    cardBorder: 'rgba(34, 211, 238, 0.34)',
+    textPrimary: '#F8FAFC',
+    textSecondary: '#94A3B8',
+    accent: '#22D3EE',
+    accentSecondary: '#C084FC',
+    accentTextOnFill: '#06121F',
+    badgeBg: 'rgba(34, 211, 238, 0.16)',
+    badgeText: '#67E8F9',
+    chartBar: 'rgba(148, 163, 184, 0.22)',
+    chartBarPeak: '#22D3EE',
+  },
+  office_minimal: {
+    id: 'office_minimal',
+    bgStart: '#F8FAFC',
+    bgMid: '#F1F5F9',
+    bgEnd: '#E2E8F0',
+    cardBg: 'rgba(255, 255, 255, 0.94)',
+    cardBorder: 'rgba(15, 23, 42, 0.12)',
+    textPrimary: '#0F172A',
+    textSecondary: '#475569',
+    accent: '#2563EB',
+    accentSecondary: '#0EA5E9',
+    accentTextOnFill: '#FFFFFF',
+    badgeBg: 'rgba(37, 99, 235, 0.12)',
+    badgeText: '#1D4ED8',
+    chartBar: '#CBD5E1',
+    chartBarPeak: '#2563EB',
   },
 };
 
@@ -162,14 +134,49 @@ const KNOWN_EMOJI_SVGS: Record<string, string> = {
   '🎄': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#064E3B"/><path d="M32 13l12 16h-6l8 14H18l8-14h-6l12-16Z" fill="#34D399"/><rect x="29" y="43" width="6" height="8" fill="#92400E"/></svg>',
 };
 
-const BADGE_COLORS = [
-  '#2563EB',
-  '#7C3AED',
-  '#DB2777',
-  '#EA580C',
-  '#059669',
-  '#0891B2',
-] as const;
+const BADGE_COLORS = ['#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#059669', '#0891B2'] as const;
+
+function el(
+  type: 'div' | 'span' | 'img',
+  style: SatoriStyle,
+  children?: SatoriChild | SatoriChild[],
+  extraProps?: Record<string, unknown>,
+): SatoriElement {
+  const normalizedChildren = Array.isArray(children)
+    ? children.filter(
+        (c): c is SatoriElement | string | number => c !== null && c !== undefined && c !== false,
+      )
+    : children;
+
+  const node = {
+    type,
+    key: null,
+    props: {
+      ...extraProps,
+      style,
+      children:
+        Array.isArray(normalizedChildren) && normalizedChildren.length === 1
+          ? normalizedChildren[0]
+          : normalizedChildren,
+    },
+  };
+
+  return node as unknown as SatoriElement;
+}
+
+function truncateGraphemes(text: string, maxGraphemes: number): string {
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  if (!normalized) return '';
+  const graphemes = Array.from(GRAPHEME_SEGMENTER.segment(normalized), (part) => part.segment);
+  if (graphemes.length <= maxGraphemes) {
+    return normalized;
+  }
+  return `${graphemes.slice(0, Math.max(1, maxGraphemes - 1)).join('')}…`;
+}
+
+function formatNumberRu(n: number): string {
+  return new Intl.NumberFormat('ru-RU').format(Math.round(n));
+}
 
 function buildEmojiDataUri(segment: string): string {
   const normalized = segment.replace(/\uFE0F/g, '');
@@ -187,35 +194,170 @@ function buildEmojiDataUri(segment: string): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(fallbackSvg)}`;
 }
 
-function cardShell(
+function iconDataUri(svg: string): string {
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+function crownIcon(color: string, width = 52, height = 38): SatoriElement {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -10 28 20"><path d="M-11 7 L-13 -5 L-5 1 L0 -9 L5 1 L13 -5 L11 7 Z" fill="${color}"/></svg>`;
+  return el('img', { width, height }, undefined, { src: iconDataUri(svg), width, height });
+}
+
+function moonSparkleIcon(accent: string, secondary: string): SatoriElement {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 88"><path d="M51 16A28 28 0 1 0 70 61A22 22 0 0 1 51 16Z" fill="${accent}"/><path d="M68 14 Q68 24 78 24 Q68 24 68 34 Q68 24 58 24 Q68 24 68 14 Z" fill="${secondary}"/></svg>`;
+  return el('img', { width: 88, height: 88 }, undefined, {
+    src: iconDataUri(svg),
+    width: 88,
+    height: 88,
+  });
+}
+
+function sparkleIcon(color: string, size = 44): SatoriElement {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="M24 2 Q24 24 46 24 Q24 24 24 46 Q24 24 2 24 Q24 24 24 2 Z" fill="${color}"/></svg>`;
+  return el('img', { width: size, height: size }, undefined, {
+    src: iconDataUri(svg),
+    width: size,
+    height: size,
+  });
+}
+
+function buildSnowflakeSvg(cx: number, cy: number, radius: number, color: string): string {
+  const sw = Math.max(2.4, radius * 0.08).toFixed(1);
+  const arms: string[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    const angle = i * 60;
+    const b1 = (-radius * 0.56).toFixed(1);
+    const b2 = (-radius * 0.78).toFixed(1);
+    const dx = (radius * 0.22).toFixed(1);
+    arms.push(
+      `<g transform="rotate(${angle})"><line x1="0" y1="0" x2="0" y2="${(-radius).toFixed(1)}"/><line x1="0" y1="${b1}" x2="${(-Number(dx)).toFixed(1)}" y2="${b2}"/><line x1="0" y1="${b1}" x2="${dx}" y2="${b2}"/></g>`,
+    );
+  }
+  const coreR = Math.max(4, radius * 0.14).toFixed(1);
+  return `<g transform="translate(${cx},${cy})" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" fill="none">${arms.join('')}<circle cx="0" cy="0" r="${coreR}" fill="${color}" stroke="none"/></g>`;
+}
+
+function buildSparkleSvg(cx: number, cy: number, size: number, color: string): string {
+  return `<path transform="translate(${cx},${cy})" d="M0 ${-size} Q0 0 ${size} 0 Q0 0 0 ${size} Q0 0 ${-size} 0 Q0 0 0 ${-size} Z" fill="${color}"/>`;
+}
+
+/**
+ * Builds the exact 1080×1920 vector backdrop matching `drawPosterBackdrop` in web Canvas previews.
+ * All crisp decorative strokes/shapes stay inside [44..1036, 44..1876] so the outer 40px perimeter
+ * remains pure smooth gradient background.
+ */
+function buildPosterBackdropSvgFragment(palette: ThemePalette): string {
+  const baseGrad = `<linearGradient id="bgMain" x1="0" y1="0" x2="${CARD_WIDTH}" y2="${CARD_HEIGHT}" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="${palette.bgStart}"/><stop offset="52%" stop-color="${palette.bgMid}"/><stop offset="100%" stop-color="${palette.bgEnd}"/></linearGradient>`;
+
+  if (palette.id === 'new_year_gradient') {
+    return [
+      '<defs>',
+      baseGrad,
+      '<radialGradient id="g1" cx="870" cy="330" r="420" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FCD34D" stop-opacity="0.22"/><stop offset="100%" stop-color="#FCD34D" stop-opacity="0"/></radialGradient>',
+      '<radialGradient id="g2" cx="220" cy="1540" r="440" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FB7185" stop-opacity="0.16"/><stop offset="100%" stop-color="#FB7185" stop-opacity="0"/></radialGradient>',
+      '<radialGradient id="g3" cx="540" cy="960" r="480" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#34D399" stop-opacity="0.10"/><stop offset="100%" stop-color="#34D399" stop-opacity="0"/></radialGradient>',
+      '</defs>',
+      `<rect x="0" y="0" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#bgMain)"/>`,
+      `<circle cx="870" cy="330" r="420" fill="url(#g1)"/>`,
+      `<circle cx="220" cy="1540" r="440" fill="url(#g2)"/>`,
+      `<circle cx="540" cy="960" r="480" fill="url(#g3)"/>`,
+      buildSnowflakeSvg(920, 192, 56, 'rgba(252,211,77,0.24)'),
+      buildSnowflakeSvg(144, 1620, 46, 'rgba(255,253,247,0.14)'),
+      buildSnowflakeSvg(936, 1440, 36, 'rgba(252,211,77,0.16)'),
+      buildSparkleSvg(824, 124, 20, 'rgba(252,211,77,0.52)'),
+      buildSparkleSvg(978, 304, 14, 'rgba(251,113,133,0.45)'),
+      buildSparkleSvg(96, 1240, 16, 'rgba(252,211,77,0.34)'),
+      '<rect x="44" y="44" width="992" height="1832" rx="44" fill="none" stroke="rgba(252,211,77,0.22)" stroke-width="2"/>',
+    ].join('');
+  }
+
+  if (palette.id === 'dark_neon') {
+    return [
+      '<defs>',
+      baseGrad,
+      '<radialGradient id="g1" cx="860" cy="350" r="440" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#22D3EE" stop-opacity="0.18"/><stop offset="100%" stop-color="#22D3EE" stop-opacity="0"/></radialGradient>',
+      '<radialGradient id="g2" cx="240" cy="1580" r="460" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#C084FC" stop-opacity="0.16"/><stop offset="100%" stop-color="#C084FC" stop-opacity="0"/></radialGradient>',
+      '<clipPath id="safeClip"><rect x="44" y="44" width="992" height="1832" rx="44"/></clipPath>',
+      '</defs>',
+      `<rect x="0" y="0" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#bgMain)"/>`,
+      `<circle cx="860" cy="350" r="440" fill="url(#g1)"/>`,
+      `<circle cx="240" cy="1580" r="460" fill="url(#g2)"/>`,
+      '<g clip-path="url(#safeClip)" fill="none" stroke="rgba(34,211,238,0.14)" stroke-width="2">',
+      '<circle cx="990" cy="140" r="240"/>',
+      '<circle cx="990" cy="140" r="310"/>',
+      '</g>',
+      '<rect x="44" y="44" width="992" height="1832" rx="44" fill="none" stroke="rgba(34,211,238,0.18)" stroke-width="2"/>',
+    ].join('');
+  }
+
+  return [
+    '<defs>',
+    baseGrad,
+    '<radialGradient id="g1" cx="870" cy="320" r="400" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#2563EB" stop-opacity="0.08"/><stop offset="100%" stop-color="#2563EB" stop-opacity="0"/></radialGradient>',
+    '<radialGradient id="g2" cx="220" cy="1580" r="360" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.06"/><stop offset="100%" stop-color="#0EA5E9" stop-opacity="0"/></radialGradient>',
+    '</defs>',
+    `<rect x="0" y="0" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#bgMain)"/>`,
+    `<circle cx="870" cy="320" r="400" fill="url(#g1)"/>`,
+    `<circle cx="220" cy="1580" r="360" fill="url(#g2)"/>`,
+    '<rect x="44" y="44" width="992" height="1832" rx="40" fill="none" stroke="rgba(15,23,42,0.08)" stroke-width="2"/>',
+  ].join('');
+}
+
+function surfaceStyle(
   palette: ThemePalette,
-  stepLabel: string,
-  sectionTitle: string,
-  chatTitle: string,
+  overrides: SatoriStyle = {},
+  highlighted = false,
+): SatoriStyle {
+  return {
+    display: 'flex',
+    flexDirection: 'column',
+    backgroundColor: highlighted ? palette.badgeBg : palette.cardBg,
+    border: highlighted
+      ? `3px solid ${palette.accent}`
+      : `2px solid ${palette.cardBorder}`,
+    borderRadius: 36,
+    boxSizing: 'border-box',
+    overflow: 'hidden',
+    ...overrides,
+  };
+}
+
+function posterShell(
+  palette: ThemePalette,
+  stats: StatsPayload,
+  stepIndex: number,
+  kicker: string,
   body: SatoriChild[],
 ): SatoriElement {
+  const badgeLabel = stats.period === '2026' ? 'ИТОГИ • 2026' : 'ИТОГИ • ВЕСЬ ПЕРИОД';
+  const stepLabel = `0${stepIndex + 1} / 07`;
+
   return el(
     'div',
     {
       display: 'flex',
       flexDirection: 'column',
+      justifyContent: 'space-between',
       width: CARD_WIDTH,
       height: CARD_HEIGHT,
-      background: palette.background,
+      backgroundColor: 'transparent',
       color: palette.textPrimary,
       fontFamily: 'Inter',
-      padding: 72,
+      paddingTop: 68,
+      paddingBottom: 56,
+      paddingLeft: CONTENT_PAD,
+      paddingRight: CONTENT_PAD,
       boxSizing: 'border-box',
     },
     [
+      // Header (matches drawPosterHeader at exact 2x)
       el(
         'div',
         {
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'space-between',
-          width: 936,
-          height: 1776,
+          width: CONTENT_W,
+          gap: 18,
           overflow: 'hidden',
         },
         [
@@ -223,113 +365,126 @@ function cardShell(
             'div',
             {
               display: 'flex',
-              flexDirection: 'column',
-              gap: 18,
-              width: 936,
-              overflow: 'hidden',
-            },
-            [
-              el(
-                'div',
-                {
-                  display: 'flex',
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  width: 936,
-                },
-                [
-                  el(
-                    'div',
-                    {
-                      display: 'flex',
-                      backgroundColor: palette.surfaceAlt,
-                      border: `2px solid ${palette.border}`,
-                      borderRadius: 999,
-                      paddingTop: 10,
-                      paddingBottom: 10,
-                      paddingLeft: 24,
-                      paddingRight: 24,
-                      fontSize: 24,
-                      fontWeight: 600,
-                      color: palette.accent,
-                    },
-                    sectionTitle,
-                  ),
-                  el(
-                    'div',
-                    {
-                      display: 'flex',
-                      fontSize: 24,
-                      fontWeight: 600,
-                      color: palette.textSecondary,
-                    },
-                    stepLabel,
-                  ),
-                ],
-              ),
-              el(
-                'div',
-                {
-                  display: 'flex',
-                  fontSize: 34,
-                  fontWeight: 600,
-                  color: palette.textSecondary,
-                  maxWidth: 936,
-                  overflow: 'hidden',
-                },
-                truncateGraphemes(chatTitle, 44),
-              ),
-            ],
-          ),
-          el(
-            'div',
-            {
-              display: 'flex',
-              flexDirection: 'column',
-              flexGrow: 1,
-              justifyContent: 'center',
-              gap: 28,
-              width: 936,
-              overflow: 'hidden',
-              paddingTop: 24,
-              paddingBottom: 24,
-            },
-            body,
-          ),
-          el(
-            'div',
-            {
-              display: 'flex',
               flexDirection: 'row',
               justifyContent: 'space-between',
               alignItems: 'center',
-              width: 936,
-              borderTop: `2px solid ${palette.border}`,
-              paddingTop: 22,
+              width: CONTENT_W,
             },
             [
               el(
                 'div',
                 {
                   display: 'flex',
+                  alignItems: 'center',
+                  backgroundColor: palette.badgeBg,
+                  color: palette.badgeText,
+                  borderRadius: 999,
+                  paddingTop: 12,
+                  paddingBottom: 12,
+                  paddingLeft: 28,
+                  paddingRight: 28,
                   fontSize: 24,
-                  fontWeight: 600,
-                  color: palette.textSecondary,
+                  fontWeight: 700,
                 },
-                'tg-wrapped-2026.online • Итоги 2026',
+                badgeLabel,
               ),
               el(
                 'div',
                 {
                   display: 'flex',
-                  fontSize: 24,
+                  fontSize: 26,
                   fontWeight: 700,
-                  color: palette.accent,
+                  color: palette.textSecondary,
                 },
-                'HD EDITION',
+                stepLabel,
               ),
             ],
+          ),
+          el(
+            'div',
+            {
+              display: 'flex',
+              fontSize: 26,
+              fontWeight: 700,
+              color: palette.accent,
+              letterSpacing: 1,
+              marginTop: 8,
+            },
+            kicker.toUpperCase(),
+          ),
+          el(
+            'div',
+            {
+              display: 'flex',
+              fontSize: 52,
+              fontWeight: 700,
+              lineHeight: 1.18,
+              color: palette.textPrimary,
+              maxWidth: CONTENT_W,
+              maxHeight: 128,
+              overflow: 'hidden',
+            },
+            truncateGraphemes(stats.chatTitle, 44),
+          ),
+          el('div', {
+            display: 'flex',
+            width: 96,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: palette.accent,
+          }),
+        ],
+      ),
+
+      // Main Card Body
+      el(
+        'div',
+        {
+          display: 'flex',
+          flexDirection: 'column',
+          flexGrow: 1,
+          justifyContent: 'flex-start',
+          gap: 28,
+          width: CONTENT_W,
+          paddingTop: 32,
+          paddingBottom: 24,
+          overflow: 'hidden',
+        },
+        body,
+      ),
+
+      // Clean Poster Footer (matches preview footer without watermark)
+      el(
+        'div',
+        {
+          display: 'flex',
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          width: CONTENT_W,
+          borderTop: `2px solid ${palette.cardBorder}`,
+          paddingTop: 22,
+        },
+        [
+          el(
+            'div',
+            {
+              display: 'flex',
+              fontSize: 24,
+              fontWeight: 600,
+              color: palette.textSecondary,
+            },
+            BRAND_DOMAIN,
+          ),
+          el(
+            'div',
+            {
+              display: 'flex',
+              fontSize: 24,
+              fontWeight: 700,
+              color: palette.accent,
+            },
+            'HD 1080×1920',
           ),
         ],
       ),
@@ -337,65 +492,64 @@ function cardShell(
   );
 }
 
-function metricBox(
+function miniStatCard(
   palette: ThemePalette,
+  width: number,
+  height: number,
   label: string,
   value: string,
-  sublabel?: string,
+  accentColor: string,
+  progressRatio?: number,
 ): SatoriElement {
+  const fontSize = value.length > 10 ? 48 : value.length > 7 ? 58 : 70;
   return el(
     'div',
-    {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 10,
-      backgroundColor: palette.surface,
-      border: `2px solid ${palette.border}`,
-      borderRadius: 28,
-      paddingTop: 28,
-      paddingBottom: 28,
-      paddingLeft: 34,
-      paddingRight: 34,
-      width: 936,
-      overflow: 'hidden',
-    },
+    surfaceStyle(palette, {
+      width,
+      height,
+      paddingTop: 32,
+      paddingBottom: 30,
+      paddingLeft: 36,
+      paddingRight: 36,
+      justifyContent: 'space-between',
+    }),
     [
       el(
         'div',
-        {
-          display: 'flex',
-          fontSize: 26,
-          fontWeight: 600,
-          color: palette.textSecondary,
-          maxWidth: 868,
-          overflow: 'hidden',
-        },
-        label,
+        { display: 'flex', fontSize: 24, fontWeight: 600, color: palette.textSecondary },
+        label.toUpperCase(),
       ),
       el(
         'div',
         {
           display: 'flex',
-          fontSize: 72,
+          fontSize,
           fontWeight: 700,
-          color: palette.textPrimary,
-          maxWidth: 868,
+          color: accentColor,
+          lineHeight: 1.08,
+          maxWidth: width - 72,
           overflow: 'hidden',
         },
-        value,
+        truncateGraphemes(value, 18),
       ),
-      sublabel
+      progressRatio !== undefined
         ? el(
             'div',
             {
               display: 'flex',
-              fontSize: 24,
-              fontWeight: 400,
-              color: palette.accent,
-              maxWidth: 868,
+              width: width - 72,
+              height: 16,
+              borderRadius: 8,
+              backgroundColor: palette.chartBar,
               overflow: 'hidden',
             },
-            truncateGraphemes(sublabel, 52),
+            el('div', {
+              display: 'flex',
+              width: Math.max(20, Math.round(Math.min(1, progressRatio) * (width - 72))),
+              height: 16,
+              borderRadius: 8,
+              backgroundColor: accentColor,
+            }),
           )
         : null,
     ],
@@ -403,426 +557,124 @@ function metricBox(
 }
 
 function buildCard01Overview(stats: StatsPayload, palette: ThemePalette): SatoriElement {
-  const periodBadge =
-    stats.period === '2026'
-      ? `Период: ${stats.dateRange.start} — ${stats.dateRange.end}`
-      : `Весь доступный период (${stats.dateRange.start} — ${stats.dateRange.end})`;
+  const halfW = (CONTENT_W - 28) / 2;
+  const totalText = formatNumberRu(stats.totalMessages);
+  const totalSize = totalText.length > 9 ? 92 : totalText.length > 6 ? 116 : 132;
+  const paceNote =
+    stats.chatType === 'channel'
+      ? `Средний темп: ${stats.averagePostsPerActiveDay} постов/день • ${stats.averageReactionsPerPost} реакций`
+      : `Средний темп: ${stats.averagePostsPerActiveDay} сообщ. в активный день`;
 
-  const chatTypeLabel = stats.chatType === 'channel' ? 'Telegram-канал' : 'Групповой чат';
-
-  return cardShell(palette, '01 / 07', 'ОБЗОР ГОДА', stats.chatTitle, [
-    el(
-      'div',
-      {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 14,
-        width: 936,
-        overflow: 'hidden',
-      },
-      [
-        el(
-          'div',
-          {
-            display: 'flex',
-            fontSize: 64,
-            fontWeight: 700,
-            lineHeight: 1.12,
-            color: palette.textPrimary,
-            maxWidth: 936,
-            overflow: 'hidden',
-          },
-          truncateGraphemes(stats.chatTitle, 38),
-        ),
-        el(
-          'div',
-          {
-            display: 'flex',
-            fontSize: 28,
-            fontWeight: 600,
-            color: palette.accent,
-            maxWidth: 936,
-            overflow: 'hidden',
-          },
-          `${chatTypeLabel} • ${periodBadge}`,
-        ),
-      ],
-    ),
-    metricBox(
-      palette,
-      stats.chatType === 'channel' ? 'Опубликовано постов' : 'Отправлено сообщений',
-      formatNumberRu(stats.totalMessages),
-      `За 2026 год: ${formatNumberRu(stats.messagesIn2026Count)}`,
-    ),
-    metricBox(
-      palette,
-      'Активных дней',
-      formatNumberRu(stats.activeDays),
-      `Самая длинная серия: ${formatNumberRu(stats.longestStreakDays)} дн. подряд`,
-    ),
-    stats.fallbackNotice
-      ? el(
-          'div',
-          {
-            display: 'flex',
-            backgroundColor: palette.surfaceAlt,
-            border: `2px solid ${palette.border}`,
-            borderRadius: 24,
-            padding: 26,
-            fontSize: 24,
-            fontWeight: 400,
-            lineHeight: 1.38,
-            color: palette.textSecondary,
-            width: 936,
-            maxWidth: 936,
-            overflow: 'hidden',
-          },
-          truncateGraphemes(stats.fallbackNotice, 130),
-        )
-      : metricBox(
-          palette,
-          'Пик года',
-          `${String(stats.peakHour).padStart(2, '0')}:00`,
-          `Самый активный день — ${WEEKDAY_NAMES_FULL[stats.peakWeekday] ?? 'Понедельник'}`,
-        ),
-  ]);
-}
-
-function buildCard02Heroes(stats: StatsPayload, palette: ThemePalette): SatoriElement {
-  if (stats.chatType === 'channel') {
-    const topPosts = stats.topPosts.slice(0, 4);
-    const maxReactions = Math.max(1, ...topPosts.map((p) => p.reactionsCount));
-
-    return cardShell(palette, '02 / 07', 'ГЛАВНЫЕ ПОСТЫ', stats.chatTitle, [
-      el(
-        'div',
-        {
-          display: 'flex',
-          flexDirection: 'row',
-          gap: 20,
-          width: 936,
-        },
-        [
-          el(
-            'div',
-            {
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-              flexGrow: 1,
-              backgroundColor: palette.surface,
-              border: `2px solid ${palette.border}`,
-              borderRadius: 24,
-              padding: 26,
-              width: 458,
-              overflow: 'hidden',
-            },
-            [
-              el('div', { display: 'flex', fontSize: 22, color: palette.textSecondary }, 'Постов в день'),
-              el(
-                'div',
-                { display: 'flex', fontSize: 52, fontWeight: 700, color: palette.accent },
-                stats.averagePostsPerActiveDay.toFixed(1),
-              ),
-            ],
-          ),
-          el(
-            'div',
-            {
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-              flexGrow: 1,
-              backgroundColor: palette.surface,
-              border: `2px solid ${palette.border}`,
-              borderRadius: 24,
-              padding: 26,
-              width: 458,
-              overflow: 'hidden',
-            },
-            [
-              el('div', { display: 'flex', fontSize: 22, color: palette.textSecondary }, 'Реакций / пост'),
-              el(
-                'div',
-                { display: 'flex', fontSize: 52, fontWeight: 700, color: palette.accentSecondary },
-                stats.averageReactionsPerPost.toFixed(1),
-              ),
-            ],
-          ),
-        ],
-      ),
-      ...topPosts.map((post, idx) => {
-        const barWidth = Math.max(48, Math.round((post.reactionsCount / maxReactions) * 860));
-        return el(
-          'div',
-          {
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 12,
-            backgroundColor: palette.surface,
-            border: `2px solid ${palette.border}`,
-            borderRadius: 24,
-            padding: 24,
-            width: 936,
-            overflow: 'hidden',
-          },
-          [
-            el(
-              'div',
-              {
-                display: 'flex',
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                width: 888,
-              },
-              [
-                el(
-                  'div',
-                  { display: 'flex', fontSize: 24, fontWeight: 700, color: palette.accent },
-                  `#${idx + 1} • ${post.date}`,
-                ),
-                el(
-                  'div',
-                  { display: 'flex', fontSize: 24, fontWeight: 700, color: palette.textPrimary },
-                  `${formatNumberRu(post.reactionsCount)} реакций`,
-                ),
-              ],
-            ),
-            el(
-              'div',
-              {
-                display: 'flex',
-                fontSize: 25,
-                lineHeight: 1.32,
-                color: palette.textPrimary,
-                maxWidth: 888,
-                overflow: 'hidden',
-              },
-              truncateGraphemes(post.excerpt || 'Пост с медиа без текстового описания', 78),
-            ),
-            el(
-              'div',
-              {
-                display: 'flex',
-                width: 888,
-                height: 10,
-                backgroundColor: palette.barTrack,
-                borderRadius: 999,
-                overflow: 'hidden',
-              },
-              [
-                el('div', {
-                  display: 'flex',
-                  width: barWidth,
-                  height: 10,
-                  backgroundColor: palette.accent,
-                  borderRadius: 999,
-                }),
-              ],
-            ),
-          ],
-        );
-      }),
-    ]);
-  }
-
-  const participants = stats.topParticipants.slice(0, 5);
-  const maxCount = Math.max(1, ...participants.map((p) => p.count));
-
-  return cardShell(palette, '02 / 07', 'ГЕРОИ ЧАТА', stats.chatTitle, [
-    ...participants.map((participant, idx) => {
-      const barWidth = Math.max(60, Math.round((participant.count / maxCount) * 868));
-      return el(
-        'div',
-        {
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 12,
-          backgroundColor: palette.surface,
-          border: `2px solid ${palette.border}`,
-          borderRadius: 24,
-          paddingTop: 20,
-          paddingBottom: 20,
-          paddingLeft: 28,
-          paddingRight: 28,
-          width: 936,
-          overflow: 'hidden',
-        },
-        [
-          el(
-            'div',
-            {
-              display: 'flex',
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              width: 880,
-              gap: 16,
-            },
-            [
-              el(
-                'div',
-                {
-                  display: 'flex',
-                  fontSize: 28,
-                  fontWeight: 700,
-                  color: palette.textPrimary,
-                  maxWidth: 620,
-                  overflow: 'hidden',
-                },
-                `${idx + 1}. ${truncateGraphemes(participant.name, 28)}`,
-              ),
-              el(
-                'div',
-                {
-                  display: 'flex',
-                  fontSize: 24,
-                  fontWeight: 600,
-                  color: palette.accent,
-                },
-                `${formatNumberRu(participant.count)} (${participant.sharePct.toFixed(1)}%)`,
-              ),
-            ],
-          ),
-          el(
-            'div',
-            {
-              display: 'flex',
-              width: 880,
-              height: 12,
-              backgroundColor: palette.barTrack,
-              borderRadius: 999,
-              overflow: 'hidden',
-            },
-            [
-              el('div', {
-                display: 'flex',
-                width: barWidth,
-                height: 12,
-                backgroundColor: idx === 0 ? palette.accent : palette.accentSecondary,
-                borderRadius: 999,
-              }),
-            ],
-          ),
-        ],
-      );
-    }),
-    stats.midnightChampion
-      ? el(
-          'div',
-          {
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-            backgroundColor: palette.surfaceAlt,
-            border: `2px solid ${palette.border}`,
-            borderRadius: 24,
-            padding: 26,
-            width: 936,
-            overflow: 'hidden',
-          },
-          [
-            el(
-              'div',
-              { display: 'flex', fontSize: 22, fontWeight: 600, color: palette.accent },
-              '🌙 Главный полуночник (00:00–05:00)',
-            ),
-            el(
-              'div',
-              {
-                display: 'flex',
-                fontSize: 32,
-                fontWeight: 700,
-                color: palette.textPrimary,
-                maxWidth: 884,
-                overflow: 'hidden',
-              },
-              `${truncateGraphemes(stats.midnightChampion.name, 30)} — ${formatNumberRu(stats.midnightChampion.count)} сообщ.`,
-            ),
-          ],
-        )
-      : null,
-  ]);
-}
-
-function buildCard03Rhythm(stats: StatsPayload, palette: ThemePalette): SatoriElement {
   const maxMonth = Math.max(1, ...stats.monthlyDistribution);
-  const maxHour = Math.max(1, ...stats.hourlyDistribution);
+  const peakText = `${String(stats.peakHour).padStart(2, '0')}:00 • ${WEEKDAY_NAMES_FULL[stats.peakWeekday] ?? ''}`;
+  const topEmoji = stats.topEmojis[0];
+  const emojiText = topEmoji ? `${topEmoji.emoji}  ×${formatNumberRu(topEmoji.count)}` : 'Нет данных';
 
-  return cardShell(palette, '03 / 07', 'РИТМ АКТИВНОСТИ', stats.chatTitle, [
+  return posterShell(palette, stats, 0, 'Главные цифры', [
+    // Hero Stat Showcase
     el(
       'div',
-      {
-        display: 'flex',
-        flexDirection: 'row',
-        gap: 20,
-        width: 936,
-      },
+      surfaceStyle(palette, {
+        width: CONTENT_W,
+        height: 396,
+        borderRadius: 44,
+        border: `3px solid ${palette.cardBorder}`,
+        paddingTop: 40,
+        paddingBottom: 38,
+        paddingLeft: 44,
+        paddingRight: 44,
+        justifyContent: 'space-between',
+      }),
       [
         el(
           'div',
-          {
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
-            backgroundColor: palette.surface,
-            border: `2px solid ${palette.border}`,
-            borderRadius: 24,
-            padding: 28,
-            width: 458,
-            overflow: 'hidden',
-          },
-          [
-            el('div', { display: 'flex', fontSize: 22, color: palette.textSecondary }, 'Пиковый час'),
-            el(
-              'div',
-              { display: 'flex', fontSize: 56, fontWeight: 700, color: palette.accent },
-              `${String(stats.peakHour).padStart(2, '0')}:00`,
-            ),
-          ],
+          { display: 'flex', fontSize: 26, fontWeight: 600, color: palette.textSecondary },
+          stats.chatType === 'channel' ? 'ПОСТОВ ЗА ПЕРИОД' : 'СООБЩЕНИЙ ЗА ПЕРИОД',
         ),
         el(
           'div',
           {
             display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
-            backgroundColor: palette.surface,
-            border: `2px solid ${palette.border}`,
-            borderRadius: 24,
-            padding: 28,
-            width: 458,
+            fontSize: totalSize,
+            fontWeight: 700,
+            color: palette.accent,
+            lineHeight: 1.0,
+          },
+          totalText,
+        ),
+        el(
+          'div',
+          {
+            display: 'flex',
+            borderTop: `2px solid ${palette.cardBorder}`,
+            paddingTop: 26,
+            fontSize: 26,
+            fontWeight: 600,
+            color: palette.textPrimary,
+            maxWidth: CONTENT_W - 88,
             overflow: 'hidden',
           },
-          [
-            el('div', { display: 'flex', fontSize: 22, color: palette.textSecondary }, 'День недели'),
-            el(
-              'div',
-              { display: 'flex', fontSize: 42, fontWeight: 700, color: palette.textPrimary },
-              WEEKDAY_NAMES_FULL[stats.peakWeekday] ?? 'Понедельник',
-            ),
-          ],
+          truncateGraphemes(paceNote, 58),
         ),
       ],
     ),
+
+    // Two middle KPI cards with progress bars
+    el('div', { display: 'flex', flexDirection: 'row', gap: 28, width: CONTENT_W }, [
+      miniStatCard(
+        palette,
+        halfW,
+        260,
+        'Активных дней',
+        formatNumberRu(stats.activeDays),
+        palette.textPrimary,
+        stats.activeDays / 365,
+      ),
+      miniStatCard(
+        palette,
+        halfW,
+        260,
+        'Макс. серия',
+        `${formatNumberRu(stats.longestStreakDays)} дн.`,
+        palette.accentSecondary,
+        stats.longestStreakDays / 90,
+      ),
+    ]),
+
+    // Mini 12-month skyline card
     el(
       'div',
-      {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 20,
-        backgroundColor: palette.surface,
-        border: `2px solid ${palette.border}`,
-        borderRadius: 28,
-        padding: 32,
-        width: 936,
-        overflow: 'hidden',
-      },
+      surfaceStyle(palette, {
+        width: CONTENT_W,
+        height: 304,
+        paddingTop: 32,
+        paddingBottom: 28,
+        paddingLeft: 36,
+        paddingRight: 36,
+        justifyContent: 'space-between',
+      }),
       [
         el(
           'div',
-          { display: 'flex', fontSize: 26, fontWeight: 700, color: palette.textPrimary },
-          'Динамика по месяцам',
+          {
+            display: 'flex',
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            width: CONTENT_W - 72,
+          },
+          [
+            el(
+              'div',
+              { display: 'flex', fontSize: 24, fontWeight: 600, color: palette.textSecondary },
+              'РИТМ ПО МЕСЯЦАМ',
+            ),
+            el(
+              'div',
+              { display: 'flex', fontSize: 24, fontWeight: 600, color: palette.textPrimary },
+              `${stats.dateRange.start} — ${stats.dateRange.end}`,
+            ),
+          ],
         ),
         el(
           'div',
@@ -831,11 +683,12 @@ function buildCard03Rhythm(stats: StatsPayload, palette: ThemePalette): SatoriEl
             flexDirection: 'row',
             alignItems: 'flex-end',
             justifyContent: 'space-between',
-            width: 872,
-            height: 360,
+            width: CONTENT_W - 72,
+            height: 196,
           },
-          stats.monthlyDistribution.map((value, monthIdx) => {
-            const barHeight = value === 0 ? 12 : Math.max(24, Math.round((value / maxMonth) * 270));
+          stats.monthlyDistribution.slice(0, 12).map((val, idx) => {
+            const isPeak = val === maxMonth && val > 0;
+            const barH = Math.max(12, Math.round((val / maxMonth) * 144));
             return el(
               'div',
               {
@@ -843,513 +696,55 @@ function buildCard03Rhythm(stats: StatsPayload, palette: ThemePalette): SatoriEl
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'flex-end',
-                gap: 10,
                 width: 60,
-                height: 360,
+                gap: 12,
               },
               [
                 el('div', {
                   display: 'flex',
-                  width: 36,
-                  height: barHeight,
-                  backgroundColor: value === maxMonth && value > 0 ? palette.accent : palette.accentSecondary,
-                  borderRadius: 10,
+                  width: 48,
+                  height: barH,
+                  borderRadius: 8,
+                  backgroundColor: isPeak ? palette.chartBarPeak : palette.chartBar,
                 }),
-                el(
-                  'div',
-                  { display: 'flex', fontSize: 18, fontWeight: 600, color: palette.textSecondary },
-                  MONTH_NAMES_SHORT[monthIdx] ?? '',
-                ),
-              ],
-            );
-          }),
-        ),
-      ],
-    ),
-    el(
-      'div',
-      {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 18,
-        backgroundColor: palette.surface,
-        border: `2px solid ${palette.border}`,
-        borderRadius: 28,
-        padding: 32,
-        width: 936,
-        overflow: 'hidden',
-      },
-      [
-        el(
-          'div',
-          { display: 'flex', fontSize: 26, fontWeight: 700, color: palette.textPrimary },
-          'Активность по часам (00–23)',
-        ),
-        el(
-          'div',
-          {
-            display: 'flex',
-            flexDirection: 'row',
-            alignItems: 'flex-end',
-            justifyContent: 'space-between',
-            width: 872,
-            height: 190,
-          },
-          stats.hourlyDistribution.map((value, hour) => {
-            const barHeight = value === 0 ? 8 : Math.max(16, Math.round((value / maxHour) * 140));
-            return el(
-              'div',
-              {
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-                gap: 8,
-                width: 28,
-                height: 190,
-              },
-              [
-                el('div', {
-                  display: 'flex',
-                  width: 20,
-                  height: barHeight,
-                  backgroundColor: hour === stats.peakHour ? palette.accent : palette.barTrack,
-                  borderRadius: 6,
-                }),
-                el(
-                  'div',
-                  { display: 'flex', fontSize: 14, color: palette.textSecondary },
-                  hour % 3 === 0 ? String(hour).padStart(2, '0') : ' ',
-                ),
-              ],
-            );
-          }),
-        ),
-      ],
-    ),
-  ]);
-}
-
-function buildCard04Lexicon(stats: StatsPayload, palette: ThemePalette): SatoriElement {
-  const words = stats.topWords.slice(0, 10);
-  const maxWordCount = Math.max(1, ...words.map((w) => w.count));
-  const emojis = stats.topEmojis.slice(0, 5);
-
-  return cardShell(palette, '04 / 07', 'ЛЕКСИКОН И ЭМОДЗИ', stats.chatTitle, [
-    el(
-      'div',
-      {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 14,
-        backgroundColor: palette.surface,
-        border: `2px solid ${palette.border}`,
-        borderRadius: 28,
-        padding: 30,
-        width: 936,
-        overflow: 'hidden',
-      },
-      [
-        el(
-          'div',
-          { display: 'flex', fontSize: 28, fontWeight: 700, color: palette.textPrimary },
-          'Топ-10 слов года',
-        ),
-        ...(words.length > 0
-          ? words.map((item, idx) => {
-              const barWidth = Math.max(40, Math.round((item.count / maxWordCount) * 440));
-              return el(
-                'div',
-                {
-                  display: 'flex',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  width: 876,
-                  gap: 16,
-                },
-                [
-                  el(
-                    'div',
-                    {
-                      display: 'flex',
-                      fontSize: 25,
-                      fontWeight: 600,
-                      color: palette.textPrimary,
-                      width: 290,
-                      maxWidth: 290,
-                      overflow: 'hidden',
-                    },
-                    `${idx + 1}. ${truncateGraphemes(item.word, 18)}`,
-                  ),
-                  el(
-                    'div',
-                    {
-                      display: 'flex',
-                      width: 440,
-                      height: 14,
-                      backgroundColor: palette.barTrack,
-                      borderRadius: 999,
-                      overflow: 'hidden',
-                    },
-                    [
-                      el('div', {
-                        display: 'flex',
-                        width: barWidth,
-                        height: 14,
-                        backgroundColor: idx < 3 ? palette.accent : palette.accentSecondary,
-                        borderRadius: 999,
-                      }),
-                    ],
-                  ),
-                  el(
-                    'div',
-                    {
-                      display: 'flex',
-                      justifyContent: 'flex-end',
-                      fontSize: 23,
-                      fontWeight: 600,
-                      color: palette.textSecondary,
-                      width: 110,
-                    },
-                    formatNumberRu(item.count),
-                  ),
-                ],
-              );
-            })
-          : [
-              el(
-                'div',
-                { display: 'flex', fontSize: 24, color: palette.textSecondary },
-                'Недостаточно текстовых слов для рейтинга.',
-              ),
-            ]),
-      ],
-    ),
-    el(
-      'div',
-      {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 18,
-        backgroundColor: palette.surface,
-        border: `2px solid ${palette.border}`,
-        borderRadius: 28,
-        padding: 30,
-        width: 936,
-        overflow: 'hidden',
-      },
-      [
-        el(
-          'div',
-          { display: 'flex', fontSize: 28, fontWeight: 700, color: palette.textPrimary },
-          'Топ-5 эмодзи и реакций',
-        ),
-        el(
-          'div',
-          {
-            display: 'flex',
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            gap: 16,
-            width: 876,
-          },
-          emojis.length > 0
-            ? emojis.map((emojiItem) =>
                 el(
                   'div',
                   {
                     display: 'flex',
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 14,
-                    backgroundColor: palette.surfaceAlt,
-                    border: `2px solid ${palette.border}`,
-                    borderRadius: 20,
-                    paddingTop: 16,
-                    paddingBottom: 16,
-                    paddingLeft: 22,
-                    paddingRight: 22,
+                    fontSize: 22,
+                    fontWeight: isPeak ? 700 : 600,
+                    color: isPeak ? palette.accent : palette.textSecondary,
                   },
-                  [
-                    el('div', { display: 'flex', fontSize: 40 }, emojiItem.emoji),
-                    el(
-                      'div',
-                      { display: 'flex', fontSize: 28, fontWeight: 700, color: palette.accent },
-                      formatNumberRu(emojiItem.count),
-                    ),
-                  ],
-                ),
-              )
-            : [
-                el(
-                  'div',
-                  { display: 'flex', fontSize: 24, color: palette.textSecondary },
-                  'Реакции и эмодзи в экспорте не найдены.',
+                  MONTH_NAMES_SINGLE[idx] ?? '',
                 ),
               ],
+            );
+          }),
         ),
       ],
     ),
-  ]);
-}
 
-function buildCard05Quotes(stats: StatsPayload, palette: ThemePalette): SatoriElement {
-  const quotes = stats.quotes.slice(0, 5);
-
-  return cardShell(palette, '05 / 07', 'ЦИТАТЫ ГОДА', stats.chatTitle, [
-    el(
-      'div',
-      {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10,
-        width: 936,
-      },
-      [
-        el(
-          'div',
-          { display: 'flex', fontSize: 52, fontWeight: 700, color: palette.textPrimary },
-          'Фразы, которые запомнились',
-        ),
-        el(
-          'div',
-          { display: 'flex', fontSize: 24, color: palette.textSecondary },
-          'Обезличенная подборка коротких реплик из истории переписки',
-        ),
-      ],
-    ),
-    ...(quotes.length > 0
-      ? quotes.map((quote) =>
-          el(
-            'div',
-            {
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-              backgroundColor: palette.surface,
-              border: `2px solid ${palette.border}`,
-              borderLeft: `8px solid ${palette.accent}`,
-              borderRadius: 22,
-              paddingTop: 22,
-              paddingBottom: 22,
-              paddingLeft: 28,
-              paddingRight: 28,
-              width: 936,
-              overflow: 'hidden',
-            },
-            [
-              el(
-                'div',
-                {
-                  display: 'flex',
-                  fontSize: 27,
-                  lineHeight: 1.38,
-                  fontWeight: 600,
-                  color: palette.textPrimary,
-                  maxWidth: 872,
-                  overflow: 'hidden',
-                },
-                `«${truncateGraphemes(quote, 118)}»`,
-              ),
-            ],
-          ),
-        )
-      : [
-          el(
-            'div',
-            {
-              display: 'flex',
-              backgroundColor: palette.surface,
-              border: `2px solid ${palette.border}`,
-              borderRadius: 24,
-              padding: 36,
-              fontSize: 28,
-              color: palette.textSecondary,
-              width: 936,
-            },
-            'В этом экспорте текстовые цитаты отсутствуют — статистика собрана по числам и реакциям.',
-          ),
-        ]),
-  ]);
-}
-
-function buildCard06AiPortrait(
-  stats: StatsPayload,
-  aiSummary: AiSummary,
-  palette: ThemePalette,
-): SatoriElement {
-  return cardShell(palette, '06 / 07', 'AI-ПСИХОПОРТРЕТ', stats.chatTitle, [
-    el(
-      'div',
-      {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 16,
-        backgroundColor: palette.surfaceAlt,
-        border: `2px solid ${palette.accent}`,
-        borderRadius: 30,
-        padding: 36,
-        width: 936,
-        overflow: 'hidden',
-      },
-      [
-        el(
-          'div',
-          { display: 'flex', fontSize: 24, fontWeight: 700, color: palette.accent },
-          'Психопортрет года 2026',
-        ),
-        el(
-          'div',
-          {
-            display: 'flex',
-            fontSize: 54,
-            fontWeight: 700,
-            lineHeight: 1.15,
-            color: palette.textPrimary,
-            maxWidth: 864,
-            overflow: 'hidden',
-          },
-          truncateGraphemes(aiSummary.archetype, 64),
-        ),
-      ],
-    ),
-    el(
-      'div',
-      {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 18,
-        backgroundColor: palette.surface,
-        border: `2px solid ${palette.border}`,
-        borderRadius: 30,
-        padding: 38,
-        width: 936,
-        overflow: 'hidden',
-      },
-      [
-        el(
-          'div',
-          { display: 'flex', fontSize: 24, fontWeight: 600, color: palette.textSecondary },
-          'Диагноз редакции',
-        ),
-        el(
-          'div',
-          {
-            display: 'flex',
-            fontSize: 33,
-            lineHeight: 1.46,
-            fontWeight: 400,
-            color: palette.textPrimary,
-            maxWidth: 860,
-            overflow: 'hidden',
-          },
-          truncateGraphemes(aiSummary.summary, 380),
-        ),
-      ],
-    ),
-    el(
-      'div',
-      {
-        display: 'flex',
-        flexDirection: 'row',
-        gap: 20,
-        width: 936,
-      },
-      [
-        el(
-          'div',
-          {
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-            backgroundColor: palette.surface,
-            border: `2px solid ${palette.border}`,
-            borderRadius: 24,
-            padding: 26,
-            width: 458,
-            overflow: 'hidden',
-          },
-          [
-            el('div', { display: 'flex', fontSize: 22, color: palette.textSecondary }, 'Ключевое слово'),
-            el(
-              'div',
-              {
-                display: 'flex',
-                fontSize: 36,
-                fontWeight: 700,
-                color: palette.accent,
-                maxWidth: 406,
-                overflow: 'hidden',
-              },
-              truncateGraphemes(stats.topWords[0]?.word ?? 'общение', 20),
-            ),
-          ],
-        ),
-        el(
-          'div',
-          {
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-            backgroundColor: palette.surface,
-            border: `2px solid ${palette.border}`,
-            borderRadius: 24,
-            padding: 26,
-            width: 458,
-            overflow: 'hidden',
-          },
-          [
-            el('div', { display: 'flex', fontSize: 22, color: palette.textSecondary }, 'Серия без пауз'),
-            el(
-              'div',
-              { display: 'flex', fontSize: 36, fontWeight: 700, color: palette.accentSecondary },
-              `${formatNumberRu(stats.longestStreakDays)} дн.`,
-            ),
-          ],
-        ),
-      ],
-    ),
-  ]);
-}
-
-function buildCard07AiNominations(
-  stats: StatsPayload,
-  aiSummary: AiSummary,
-  palette: ThemePalette,
-): SatoriElement {
-  const nominations = aiSummary.nominations.slice(0, 4);
-
-  return cardShell(palette, '07 / 07', 'НОМИНАЦИИ И ПРОЖАРКА 2026', stats.chatTitle, [
-    ...nominations.map((nom, idx) =>
+    // Bottom signature row
+    el('div', { display: 'flex', flexDirection: 'row', gap: 28, width: CONTENT_W }, [
       el(
         'div',
-        {
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 8,
-          backgroundColor: palette.surface,
-          border: `2px solid ${palette.border}`,
-          borderRadius: 24,
-          paddingTop: 22,
-          paddingBottom: 22,
-          paddingLeft: 28,
-          paddingRight: 28,
-          width: 936,
-          overflow: 'hidden',
-        },
+        surfaceStyle(palette, {
+          width: halfW,
+          height: 192,
+          borderRadius: 32,
+          backgroundColor: palette.badgeBg,
+          border: `2px solid ${palette.cardBorder}`,
+          paddingTop: 28,
+          paddingBottom: 28,
+          paddingLeft: 32,
+          paddingRight: 32,
+          justifyContent: 'space-between',
+        }),
         [
           el(
             'div',
-            {
-              display: 'flex',
-              fontSize: 22,
-              fontWeight: 700,
-              color: palette.accent,
-              maxWidth: 880,
-              overflow: 'hidden',
-            },
-            `🏆 ${idx + 1}. ${truncateGraphemes(nom.title, 48)}`,
+            { display: 'flex', fontSize: 22, fontWeight: 700, color: palette.badgeText },
+            'ПИКОВОЕ ВРЕМЯ',
           ),
           el(
             'div',
@@ -1358,65 +753,1164 @@ function buildCard07AiNominations(
               fontSize: 32,
               fontWeight: 700,
               color: palette.textPrimary,
-              maxWidth: 880,
+              maxWidth: halfW - 64,
               overflow: 'hidden',
             },
-            truncateGraphemes(nom.winner, 44),
+            truncateGraphemes(peakText, 24),
+          ),
+        ],
+      ),
+      el(
+        'div',
+        surfaceStyle(palette, {
+          width: halfW,
+          height: 192,
+          borderRadius: 32,
+          paddingTop: 28,
+          paddingBottom: 28,
+          paddingLeft: 32,
+          paddingRight: 32,
+          justifyContent: 'space-between',
+        }),
+        [
+          el(
+            'div',
+            { display: 'flex', fontSize: 22, fontWeight: 700, color: palette.textSecondary },
+            'ГЛАВНАЯ РЕАКЦИЯ',
           ),
           el(
             'div',
             {
               display: 'flex',
-              fontSize: 24,
-              lineHeight: 1.32,
-              color: palette.textSecondary,
-              maxWidth: 880,
+              alignItems: 'center',
+              fontSize: 38,
+              fontWeight: 700,
+              color: palette.textPrimary,
+              maxWidth: halfW - 64,
               overflow: 'hidden',
             },
-            truncateGraphemes(nom.reason, 120),
+            truncateGraphemes(emojiText, 18),
           ),
         ],
       ),
-    ),
-    el(
+    ]),
+  ]);
+}
+
+function buildCard02Heroes(stats: StatsPayload, palette: ThemePalette): SatoriElement {
+  const isChannel = stats.chatType === 'channel';
+  const kicker = isChannel ? 'Топ публикаций канала' : 'Главные герои чата';
+
+  if (isChannel) {
+    const posts = stats.topPosts.slice(0, 5);
+    const items: SatoriChild[] =
+      posts.length === 0
+        ? [
+            el(
+              'div',
+              surfaceStyle(palette, { width: CONTENT_W, padding: 44 }),
+              el(
+                'div',
+                { display: 'flex', fontSize: 32, fontWeight: 600, color: palette.textSecondary },
+                'Публикации с реакциями не найдены',
+              ),
+            ),
+          ]
+        : posts.map((post, idx) =>
+            el(
+              'div',
+              surfaceStyle(
+                palette,
+                {
+                  width: CONTENT_W,
+                  height: 220,
+                  borderRadius: 32,
+                  paddingTop: 28,
+                  paddingBottom: 28,
+                  paddingLeft: 36,
+                  paddingRight: 36,
+                  justifyContent: 'space-between',
+                },
+                idx === 0,
+              ),
+              [
+                el(
+                  'div',
+                  {
+                    display: 'flex',
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    width: CONTENT_W - 72,
+                  },
+                  [
+                    el(
+                      'div',
+                      { display: 'flex', fontSize: 26, fontWeight: 700, color: palette.accent },
+                      `#${idx + 1}  •  ${post.date}`,
+                    ),
+                    el(
+                      'div',
+                      {
+                        display: 'flex',
+                        fontSize: 26,
+                        fontWeight: 700,
+                        color: palette.accentSecondary,
+                      },
+                      `❤ ${formatNumberRu(post.reactionsCount)}`,
+                    ),
+                  ],
+                ),
+                el(
+                  'div',
+                  {
+                    display: 'flex',
+                    fontSize: 28,
+                    lineHeight: 1.38,
+                    color: palette.textPrimary,
+                    maxWidth: CONTENT_W - 72,
+                    maxHeight: 118,
+                    overflow: 'hidden',
+                  },
+                  truncateGraphemes(post.excerpt, 110),
+                ),
+              ],
+            ),
+          );
+
+    return posterShell(palette, stats, 1, kicker, items);
+  }
+
+  const participants = stats.topParticipants.slice(0, 5);
+  const maxCount = participants[0]?.count ?? 1;
+  const colGap = 20;
+  const colW = Math.floor((CONTENT_W - colGap * 2) / 3); // 304px
+
+  const podiumSlots = [
+    { rank: 2, p: participants[1], h: 336, isFirst: false },
+    { rank: 1, p: participants[0], h: 408, isFirst: true },
+    { rank: 3, p: participants[2], h: 300, isFirst: false },
+  ];
+
+  const podiumRow = el(
+    'div',
+    {
+      display: 'flex',
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      justifyContent: 'space-between',
+      width: CONTENT_W,
+      height: 432,
+      gap: colGap,
+    },
+    podiumSlots.map((slot) => {
+      if (!slot.p) {
+        return el('div', { display: 'flex', width: colW, height: 10 });
+      }
+      return el(
+        'div',
+        surfaceStyle(
+          palette,
+          {
+            width: colW,
+            height: slot.h,
+            borderRadius: 36,
+            paddingTop: slot.isFirst ? 26 : 30,
+            paddingBottom: 28,
+            paddingLeft: 18,
+            paddingRight: 18,
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          },
+          slot.isFirst,
+        ),
+        [
+          el(
+            'div',
+            {
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 10,
+            },
+            [
+              slot.isFirst ? crownIcon(palette.accent, 52, 36) : null,
+              el(
+                'div',
+                {
+                  display: 'flex',
+                  fontSize: 26,
+                  fontWeight: 700,
+                  color: slot.isFirst ? palette.accent : palette.textSecondary,
+                },
+                `#${slot.rank}`,
+              ),
+            ],
+          ),
+          el(
+            'div',
+            {
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 10,
+              width: colW - 36,
+            },
+            [
+              el(
+                'div',
+                {
+                  display: 'flex',
+                  fontSize: 44,
+                  fontWeight: 700,
+                  color: palette.textPrimary,
+                },
+                formatNumberRu(slot.p.count),
+              ),
+              el(
+                'div',
+                {
+                  display: 'flex',
+                  fontSize: 24,
+                  fontWeight: 600,
+                  color: slot.isFirst ? palette.accent : palette.accentSecondary,
+                },
+                `${slot.p.sharePct}%`,
+              ),
+              el(
+                'div',
+                {
+                  display: 'flex',
+                  fontSize: 25,
+                  fontWeight: 600,
+                  color: palette.textPrimary,
+                  maxWidth: colW - 36,
+                  overflow: 'hidden',
+                },
+                truncateGraphemes(slot.p.name, 16),
+              ),
+            ],
+          ),
+        ],
+      );
+    }),
+  );
+
+  const lowerRanks = participants.slice(3, 5).map((p, idx) => {
+    const rank = idx + 4;
+    const barW = CONTENT_W - 72;
+    const fillW = Math.max(24, Math.round((p.count / maxCount) * barW));
+    return el(
       'div',
-      {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10,
-        backgroundColor: palette.surfaceAlt,
-        border: `2px solid ${palette.accentSecondary}`,
-        borderRadius: 26,
-        padding: 28,
-        width: 936,
-        overflow: 'hidden',
-      },
+      surfaceStyle(palette, {
+        width: CONTENT_W,
+        height: 172,
+        borderRadius: 32,
+        paddingTop: 30,
+        paddingBottom: 30,
+        paddingLeft: 36,
+        paddingRight: 36,
+        justifyContent: 'space-between',
+      }),
       [
         el(
           'div',
-          { display: 'flex', fontSize: 24, fontWeight: 700, color: palette.accent },
-          '🔥 Прожарка года',
+          {
+            display: 'flex',
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            width: barW,
+          },
+          [
+            el(
+              'div',
+              {
+                display: 'flex',
+                fontSize: 30,
+                fontWeight: 600,
+                color: palette.textPrimary,
+                maxWidth: barW - 240,
+                overflow: 'hidden',
+              },
+              truncateGraphemes(`${rank}. ${p.name}`, 28),
+            ),
+            el(
+              'div',
+              { display: 'flex', fontSize: 28, fontWeight: 700, color: palette.accent },
+              `${formatNumberRu(p.count)} (${p.sharePct}%)`,
+            ),
+          ],
         ),
         el(
           'div',
           {
             display: 'flex',
-            fontSize: 27,
-            lineHeight: 1.38,
-            color: palette.textPrimary,
-            maxWidth: 880,
+            width: barW,
+            height: 20,
+            borderRadius: 10,
+            backgroundColor: palette.chartBar,
             overflow: 'hidden',
           },
-          truncateGraphemes(aiSummary.roast, 240),
+          el('div', {
+            display: 'flex',
+            width: fillW,
+            height: 20,
+            borderRadius: 10,
+            backgroundColor: palette.accentSecondary,
+          }),
+        ),
+      ],
+    );
+  });
+
+  const midnightCard = stats.midnightChampion
+    ? el(
+        'div',
+        surfaceStyle(
+          palette,
+          {
+            width: CONTENT_W,
+            height: 236,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 32,
+            paddingTop: 32,
+            paddingBottom: 32,
+            paddingLeft: 40,
+            paddingRight: 40,
+            marginTop: 8,
+          },
+          true,
+        ),
+        [
+          moonSparkleIcon(palette.accent, palette.accentSecondary),
+          el(
+            'div',
+            {
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              width: CONTENT_W - 200,
+              overflow: 'hidden',
+            },
+            [
+              el(
+                'div',
+                { display: 'flex', fontSize: 23, fontWeight: 700, color: palette.badgeText },
+                'ГЛАВНЫЙ ПОЛУНОЧНИК (00:00–05:00)',
+              ),
+              el(
+                'div',
+                {
+                  display: 'flex',
+                  fontSize: 38,
+                  fontWeight: 700,
+                  color: palette.textPrimary,
+                  maxWidth: CONTENT_W - 200,
+                  overflow: 'hidden',
+                },
+                truncateGraphemes(stats.midnightChampion.name, 26),
+              ),
+              el(
+                'div',
+                { display: 'flex', fontSize: 28, fontWeight: 600, color: palette.accent },
+                `${formatNumberRu(stats.midnightChampion.count)} ночных сообщений`,
+              ),
+            ],
+          ),
+        ],
+      )
+    : null;
+
+  return posterShell(palette, stats, 1, kicker, [podiumRow, ...lowerRanks, midnightCard]);
+}
+
+function buildCard03Rhythm(stats: StatsPayload, palette: ThemePalette): SatoriElement {
+  const halfW = (CONTENT_W - 28) / 2;
+  const maxMonth = Math.max(1, ...stats.monthlyDistribution);
+  const maxHour = Math.max(1, ...stats.hourlyDistribution);
+  const innerBarW = CONTENT_W - 80;
+
+  return posterShell(palette, stats, 2, 'Ритм и пиковое время', [
+    // Top 2 KPI cards
+    el('div', { display: 'flex', flexDirection: 'row', gap: 28, width: CONTENT_W }, [
+      miniStatCard(
+        palette,
+        halfW,
+        224,
+        'Пиковый час',
+        `${String(stats.peakHour).padStart(2, '0')}:00`,
+        palette.accent,
+      ),
+      miniStatCard(
+        palette,
+        halfW,
+        224,
+        'Пиковый день',
+        WEEKDAY_NAMES_FULL[stats.peakWeekday] ?? 'Понедельник',
+        palette.accentSecondary,
+      ),
+    ]),
+
+    // 12-Month bar chart
+    el(
+      'div',
+      surfaceStyle(palette, {
+        width: CONTENT_W,
+        height: 556,
+        borderRadius: 40,
+        paddingTop: 36,
+        paddingBottom: 34,
+        paddingLeft: 40,
+        paddingRight: 40,
+        justifyContent: 'space-between',
+      }),
+      [
+        el(
+          'div',
+          { display: 'flex', fontSize: 24, fontWeight: 700, color: palette.textSecondary },
+          'АКТИВНОСТЬ ПО МЕСЯЦАМ 2026',
+        ),
+        el(
+          'div',
+          {
+            display: 'flex',
+            flexDirection: 'row',
+            alignItems: 'flex-end',
+            justifyContent: 'space-between',
+            width: innerBarW,
+            height: 430,
+          },
+          stats.monthlyDistribution.slice(0, 12).map((val, idx) => {
+            const isPeak = val === maxMonth && val > 0;
+            const barH = Math.max(16, Math.round((val / maxMonth) * 324));
+            return el(
+              'div',
+              {
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                width: 64,
+                gap: 12,
+              },
+              [
+                isPeak
+                  ? el(
+                      'div',
+                      { display: 'flex', fontSize: 22, fontWeight: 700, color: palette.accent },
+                      String(val),
+                    )
+                  : null,
+                el('div', {
+                  display: 'flex',
+                  width: 50,
+                  height: barH,
+                  borderRadius: 12,
+                  background: isPeak
+                    ? `linear-gradient(180deg, ${palette.chartBarPeak} 0%, ${palette.accentSecondary} 100%)`
+                    : palette.chartBar,
+                }),
+                el(
+                  'div',
+                  {
+                    display: 'flex',
+                    fontSize: 24,
+                    fontWeight: isPeak ? 700 : 600,
+                    color: isPeak ? palette.textPrimary : palette.textSecondary,
+                  },
+                  MONTH_NAMES_SINGLE[idx] ?? '',
+                ),
+              ],
+            );
+          }),
+        ),
+      ],
+    ),
+
+    // 24-Hour circadian strip
+    el(
+      'div',
+      surfaceStyle(palette, {
+        width: CONTENT_W,
+        height: 400,
+        borderRadius: 40,
+        paddingTop: 36,
+        paddingBottom: 32,
+        paddingLeft: 40,
+        paddingRight: 40,
+        justifyContent: 'space-between',
+      }),
+      [
+        el(
+          'div',
+          { display: 'flex', fontSize: 24, fontWeight: 700, color: palette.textSecondary },
+          'СУТОЧНЫЙ РИТМ (00:00 — 23:00)',
+        ),
+        el(
+          'div',
+          {
+            display: 'flex',
+            flexDirection: 'row',
+            alignItems: 'flex-end',
+            justifyContent: 'space-between',
+            width: innerBarW,
+            height: 214,
+          },
+          stats.hourlyDistribution.slice(0, 24).map((val, hour) => {
+            const isPeak = hour === stats.peakHour && val > 0;
+            const isNight = hour < 5;
+            const barH = Math.max(12, Math.round((val / maxHour) * 204));
+            return el('div', {
+              display: 'flex',
+              width: 26,
+              height: barH,
+              borderRadius: 6,
+              backgroundColor: isPeak
+                ? palette.chartBarPeak
+                : isNight
+                  ? palette.accentSecondary
+                  : palette.chartBar,
+            });
+          }),
+        ),
+        el(
+          'div',
+          {
+            display: 'flex',
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            width: innerBarW,
+            fontSize: 22,
+            fontWeight: 600,
+            color: palette.textSecondary,
+          },
+          ['00:00', '06:00', '12:00', '18:00', '23:00'].map((tick) =>
+            el('div', { display: 'flex' }, tick),
+          ),
         ),
       ],
     ),
   ]);
 }
 
-async function renderElementToPng(element: SatoriElement): Promise<Buffer> {
+function buildCard04Lexicon(stats: StatsPayload, palette: ThemePalette): SatoriElement {
+  const emojis = stats.topEmojis.slice(0, 5);
+  const words = stats.topWords.slice(0, 10);
+  const top3 = words.slice(0, 3);
+  const restWords = words.slice(3, 10);
+  const maxWordCount = words[0]?.count ?? 1;
+
+  const emojiGap = 20;
+  const tileW =
+    emojis.length > 0 ? Math.floor((CONTENT_W - emojiGap * (emojis.length - 1)) / emojis.length) : CONTENT_W;
+  const chipGap = 20;
+  const innerWordsW = CONTENT_W - 80;
+  const chipW =
+    top3.length > 0 ? Math.floor((innerWordsW - chipGap * (top3.length - 1)) / top3.length) : innerWordsW;
+
+  return posterShell(palette, stats, 3, 'Слова и эмоции года', [
+    el(
+      'div',
+      { display: 'flex', flexDirection: 'column', gap: 18, width: CONTENT_W },
+      [
+        el(
+          'div',
+          { display: 'flex', fontSize: 24, fontWeight: 700, color: palette.textSecondary },
+          'ТОП-5 ЭМОДЗИ И РЕАКЦИЙ',
+        ),
+        emojis.length === 0
+          ? el(
+              'div',
+              surfaceStyle(palette, { width: CONTENT_W, height: 220, padding: 40, justifyContent: 'center' }),
+              el(
+                'div',
+                { display: 'flex', fontSize: 30, color: palette.textSecondary },
+                'Реакции и эмодзи не найдены',
+              ),
+            )
+          : el(
+              'div',
+              { display: 'flex', flexDirection: 'row', gap: emojiGap, width: CONTENT_W },
+              emojis.map((em, idx) =>
+                el(
+                  'div',
+                  surfaceStyle(
+                    palette,
+                    {
+                      width: tileW,
+                      height: 236,
+                      borderRadius: 32,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 24,
+                    },
+                    idx === 0,
+                  ),
+                  [
+                    el('div', { display: 'flex', fontSize: 68 }, em.emoji),
+                    el(
+                      'div',
+                      {
+                        display: 'flex',
+                        fontSize: 28,
+                        fontWeight: 700,
+                        color: idx === 0 ? palette.accent : palette.textSecondary,
+                      },
+                      formatNumberRu(em.count),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      ],
+    ),
+
+    // Top-10 Words Card
+    el(
+      'div',
+      surfaceStyle(palette, {
+        width: CONTENT_W,
+        flexGrow: 1,
+        borderRadius: 40,
+        paddingTop: 36,
+        paddingBottom: 34,
+        paddingLeft: 40,
+        paddingRight: 40,
+        gap: 28,
+      }),
+      [
+        el(
+          'div',
+          { display: 'flex', fontSize: 24, fontWeight: 700, color: palette.textSecondary },
+          'ТОП-10 КЛЮЧЕВЫХ СЛОВ ГОДА',
+        ),
+        words.length === 0
+          ? el(
+              'div',
+              { display: 'flex', fontSize: 30, color: palette.textSecondary },
+              'Недостаточно текстовых сообщений',
+            )
+          : el(
+              'div',
+              { display: 'flex', flexDirection: 'column', gap: 32, width: innerWordsW },
+              [
+                // Top-3 Highlight Pills
+                el(
+                  'div',
+                  { display: 'flex', flexDirection: 'row', gap: chipGap, width: innerWordsW },
+                  top3.map((w, idx) =>
+                    el(
+                      'div',
+                      surfaceStyle(
+                        palette,
+                        {
+                          width: chipW,
+                          height: 156,
+                          borderRadius: 28,
+                          paddingTop: 24,
+                          paddingBottom: 24,
+                          paddingLeft: 24,
+                          paddingRight: 24,
+                          justifyContent: 'space-between',
+                        },
+                        idx === 0,
+                      ),
+                      [
+                        el(
+                          'div',
+                          {
+                            display: 'flex',
+                            fontSize: 22,
+                            fontWeight: 700,
+                            color: idx === 0 ? palette.accent : palette.accentSecondary,
+                          },
+                          `#${idx + 1} • ${formatNumberRu(w.count)}`,
+                        ),
+                        el(
+                          'div',
+                          {
+                            display: 'flex',
+                            fontSize: 32,
+                            fontWeight: 700,
+                            color: palette.textPrimary,
+                            maxWidth: chipW - 48,
+                            overflow: 'hidden',
+                          },
+                          truncateGraphemes(w.word, 14),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Ranks #4–#10 Ranked Bars
+                el(
+                  'div',
+                  { display: 'flex', flexDirection: 'column', gap: 28, width: innerWordsW },
+                  restWords.map((w, idx) => {
+                    const rank = idx + 4;
+                    const maxBarW = 340;
+                    const fillW = Math.max(24, Math.round((w.count / maxWordCount) * maxBarW));
+                    return el(
+                      'div',
+                      {
+                        display: 'flex',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        width: innerWordsW,
+                      },
+                      [
+                        el(
+                          'div',
+                          {
+                            display: 'flex',
+                            width: 380,
+                            fontSize: 30,
+                            fontWeight: 600,
+                            color: palette.textPrimary,
+                            overflow: 'hidden',
+                          },
+                          truncateGraphemes(`${rank}. ${w.word}`, 20),
+                        ),
+                        el(
+                          'div',
+                          {
+                            display: 'flex',
+                            width: maxBarW,
+                            height: 22,
+                            borderRadius: 11,
+                            backgroundColor: palette.chartBar,
+                            overflow: 'hidden',
+                          },
+                          el('div', {
+                            display: 'flex',
+                            width: fillW,
+                            height: 22,
+                            borderRadius: 11,
+                            backgroundColor: palette.accentSecondary,
+                          }),
+                        ),
+                        el(
+                          'div',
+                          {
+                            display: 'flex',
+                            justifyContent: 'flex-end',
+                            width: 116,
+                            fontSize: 26,
+                            fontWeight: 700,
+                            color: palette.textSecondary,
+                          },
+                          formatNumberRu(w.count),
+                        ),
+                      ],
+                    );
+                  }),
+                ),
+              ],
+            ),
+      ],
+    ),
+  ]);
+}
+
+function buildCard05Quotes(stats: StatsPayload, palette: ThemePalette): SatoriElement {
+  const quotes = stats.quotes.slice(0, 4);
+
+  if (quotes.length === 0) {
+    return posterShell(palette, stats, 4, 'Яркие цитаты 2026', [
+      el(
+        'div',
+        surfaceStyle(palette, { width: CONTENT_W, padding: 48 }),
+        el(
+          'div',
+          { display: 'flex', fontSize: 32, color: palette.textSecondary },
+          'Подходящих текстовых цитат не найдено.',
+        ),
+      ),
+    ]);
+  }
+
+  return posterShell(
+    palette,
+    stats,
+    4,
+    'Яркие цитаты 2026',
+    quotes.map((quote, idx) =>
+      el(
+        'div',
+        surfaceStyle(palette, {
+          width: CONTENT_W,
+          height: 280,
+          flexDirection: 'row',
+          paddingTop: 28,
+          paddingBottom: 28,
+          paddingLeft: 28,
+          paddingRight: 36,
+          gap: 24,
+        }),
+        [
+          // Left vertical accent stripe
+          el('div', {
+            display: 'flex',
+            width: 8,
+            height: 220,
+            borderRadius: 4,
+            backgroundColor: idx % 2 === 0 ? palette.accent : palette.accentSecondary,
+          }),
+          el(
+            'div',
+            {
+              display: 'flex',
+              flexDirection: 'column',
+              flexGrow: 1,
+              gap: 10,
+              width: CONTENT_W - 104,
+              overflow: 'hidden',
+            },
+            [
+              el(
+                'div',
+                {
+                  display: 'flex',
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  width: CONTENT_W - 104,
+                },
+                [
+                  el(
+                    'div',
+                    {
+                      display: 'flex',
+                      fontSize: 52,
+                      fontWeight: 700,
+                      lineHeight: 0.85,
+                      color: palette.accent,
+                    },
+                    '«',
+                  ),
+                  el(
+                    'div',
+                    {
+                      display: 'flex',
+                      fontSize: 24,
+                      fontWeight: 700,
+                      color: palette.textSecondary,
+                    },
+                    `0${idx + 1}`,
+                  ),
+                ],
+              ),
+              el(
+                'div',
+                {
+                  display: 'flex',
+                  fontSize: 30,
+                  lineHeight: 1.42,
+                  color: palette.textPrimary,
+                  maxWidth: CONTENT_W - 104,
+                  maxHeight: 174,
+                  overflow: 'hidden',
+                },
+                `${truncateGraphemes(quote, 148)}»`,
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+function buildCard06AiPortrait(
+  stats: StatsPayload,
+  aiSummary: AiSummary,
+  palette: ThemePalette,
+): SatoriElement {
+  const halfW = (CONTENT_W - 28) / 2;
+
+  return posterShell(palette, stats, 5, 'AI-психопортрет 2026', [
+    // Archetype spotlight
+    el(
+      'div',
+      surfaceStyle(
+        palette,
+        {
+          width: CONTENT_W,
+          paddingTop: 40,
+          paddingBottom: 42,
+          paddingLeft: 44,
+          paddingRight: 44,
+          borderRadius: 44,
+          gap: 20,
+        },
+        true,
+      ),
+      [
+        el(
+          'div',
+          { display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 16 },
+          [
+            sparkleIcon(palette.accent, 34),
+            el(
+              'div',
+              { display: 'flex', fontSize: 24, fontWeight: 700, color: palette.badgeText },
+              'АРХЕТИП ГОДА',
+            ),
+          ],
+        ),
+        el(
+          'div',
+          {
+            display: 'flex',
+            fontSize: 54,
+            fontWeight: 700,
+            lineHeight: 1.15,
+            color: palette.accent,
+            maxWidth: CONTENT_W - 88,
+            overflow: 'hidden',
+          },
+          truncateGraphemes(aiSummary.archetype, 76),
+        ),
+      ],
+    ),
+
+    // Narrative summary card
+    el(
+      'div',
+      surfaceStyle(palette, {
+        width: CONTENT_W,
+        flexGrow: 1,
+        borderRadius: 40,
+        paddingTop: 40,
+        paddingBottom: 40,
+        paddingLeft: 44,
+        paddingRight: 44,
+        gap: 22,
+      }),
+      [
+        el(
+          'div',
+          { display: 'flex', fontSize: 24, fontWeight: 700, color: palette.textSecondary },
+          'ХАРАКТЕР И АТМОСФЕРА ГОДА',
+        ),
+        el(
+          'div',
+          {
+            display: 'flex',
+            fontSize: 34,
+            lineHeight: 1.48,
+            color: palette.textPrimary,
+            maxWidth: CONTENT_W - 88,
+            overflow: 'hidden',
+          },
+          truncateGraphemes(aiSummary.summary, 440),
+        ),
+      ],
+    ),
+
+    // Compact pulse strip at bottom
+    el('div', { display: 'flex', flexDirection: 'row', gap: 28, width: CONTENT_W }, [
+      el(
+        'div',
+        surfaceStyle(palette, {
+          width: halfW,
+          height: 180,
+          borderRadius: 32,
+          paddingTop: 28,
+          paddingBottom: 28,
+          paddingLeft: 32,
+          paddingRight: 32,
+          justifyContent: 'space-between',
+        }),
+        [
+          el(
+            'div',
+            { display: 'flex', fontSize: 22, fontWeight: 700, color: palette.textSecondary },
+            'СЛОВО ГОДА',
+          ),
+          el(
+            'div',
+            { display: 'flex', fontSize: 38, fontWeight: 700, color: palette.accent },
+            truncateGraphemes(stats.topWords[0]?.word ?? 'итоги', 16),
+          ),
+        ],
+      ),
+      el(
+        'div',
+        surfaceStyle(palette, {
+          width: halfW,
+          height: 180,
+          borderRadius: 32,
+          paddingTop: 28,
+          paddingBottom: 28,
+          paddingLeft: 32,
+          paddingRight: 32,
+          justifyContent: 'space-between',
+        }),
+        [
+          el(
+            'div',
+            { display: 'flex', fontSize: 22, fontWeight: 700, color: palette.textSecondary },
+            'МАКС. СЕРИЯ',
+          ),
+          el(
+            'div',
+            { display: 'flex', fontSize: 38, fontWeight: 700, color: palette.accentSecondary },
+            `${formatNumberRu(stats.longestStreakDays)} дн. подряд`,
+          ),
+        ],
+      ),
+    ]),
+  ]);
+}
+
+function buildCard07AiNominations(
+  stats: StatsPayload,
+  aiSummary: AiSummary,
+  palette: ThemePalette,
+): SatoriElement {
+  const nominations = aiSummary.nominations.slice(0, 3);
+
+  return posterShell(palette, stats, 6, 'Номинации и прожарка 2026', [
+    ...nominations.map((nom, idx) =>
+      el(
+        'div',
+        surfaceStyle(
+          palette,
+          {
+            width: CONTENT_W,
+            flexDirection: 'row',
+            paddingTop: 28,
+            paddingBottom: 28,
+            paddingLeft: 28,
+            paddingRight: 36,
+            gap: 24,
+          },
+          idx === 0,
+        ),
+        [
+          el('div', {
+            display: 'flex',
+            width: 8,
+            borderRadius: 4,
+            backgroundColor: idx === 0 ? palette.accent : palette.accentSecondary,
+          }),
+          el(
+            'div',
+            {
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+              width: CONTENT_W - 104,
+              overflow: 'hidden',
+            },
+            [
+              el(
+                'div',
+                {
+                  display: 'flex',
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  width: CONTENT_W - 104,
+                },
+                [
+                  el(
+                    'div',
+                    {
+                      display: 'flex',
+                      fontSize: 23,
+                      fontWeight: 700,
+                      color: idx === 0 ? palette.accent : palette.accentSecondary,
+                    },
+                    truncateGraphemes(nom.title.toUpperCase(), 44),
+                  ),
+                  idx === 0 ? crownIcon(palette.accent, 36, 26) : null,
+                ],
+              ),
+              el(
+                'div',
+                {
+                  display: 'flex',
+                  fontSize: 36,
+                  fontWeight: 700,
+                  color: palette.textPrimary,
+                  maxWidth: CONTENT_W - 104,
+                  overflow: 'hidden',
+                },
+                truncateGraphemes(nom.winner, 46),
+              ),
+              el(
+                'div',
+                {
+                  display: 'flex',
+                  fontSize: 26,
+                  lineHeight: 1.38,
+                  color: palette.textSecondary,
+                  maxWidth: CONTENT_W - 104,
+                  overflow: 'hidden',
+                },
+                truncateGraphemes(nom.reason, 136),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+
+    // Roast card at bottom
+    el(
+      'div',
+      surfaceStyle(palette, {
+        width: CONTENT_W,
+        backgroundColor: palette.badgeBg,
+        border: `3px solid ${palette.accentSecondary}`,
+        borderRadius: 40,
+        paddingTop: 32,
+        paddingBottom: 34,
+        paddingLeft: 40,
+        paddingRight: 40,
+        gap: 16,
+        marginTop: 6,
+      }),
+      [
+        el(
+          'div',
+          { display: 'flex', fontSize: 25, fontWeight: 700, color: palette.accent },
+          '🔥 ПРОЖАРКА ГОДА',
+        ),
+        el(
+          'div',
+          {
+            display: 'flex',
+            fontSize: 29,
+            lineHeight: 1.42,
+            color: palette.textPrimary,
+            maxWidth: CONTENT_W - 80,
+            overflow: 'hidden',
+          },
+          truncateGraphemes(aiSummary.roast, 260),
+        ),
+      ],
+    ),
+  ]);
+}
+
+function injectBackdropIntoSvg(svg: string, backdropFragment: string): string {
+  const openTagEnd = svg.indexOf('>');
+  if (openTagEnd === -1) {
+    return svg;
+  }
+  return `${svg.slice(0, openTagEnd + 1)}${backdropFragment}${svg.slice(openTagEnd + 1)}`;
+}
+
+async function renderElementToPng(element: SatoriElement, palette: ThemePalette): Promise<Buffer> {
   const fonts = loadLocalFonts();
-  const svg = await satori(element, {
+  const rawSvg = await satori(element, {
     width: CARD_WIDTH,
     height: CARD_HEIGHT,
     fonts,
@@ -1428,7 +1922,9 @@ async function renderElementToPng(element: SatoriElement): Promise<Buffer> {
     },
   });
 
-  const resvg = new Resvg(svg, {
+  const composedSvg = injectBackdropIntoSvg(rawSvg, buildPosterBackdropSvgFragment(palette));
+
+  const resvg = new Resvg(composedSvg, {
     fitTo: {
       mode: 'width',
       value: CARD_WIDTH,
@@ -1457,7 +1953,7 @@ export async function renderRecapCards(
 
   const results: RenderedCard[] = [];
   for (const item of elements) {
-    const png = await renderElementToPng(item.element);
+    const png = await renderElementToPng(item.element, palette);
     results.push({ filename: item.filename, png });
   }
 
