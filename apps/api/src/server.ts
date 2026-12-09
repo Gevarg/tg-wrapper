@@ -11,6 +11,7 @@ import { openDatabase } from './db/sqlite.js';
 import { registerHealthRoutes } from './routes/health.js';
 import { registerOrdersRoutes } from './routes/orders.js';
 import { registerRobokassaRoutes } from './routes/robokassa.js';
+import { createOrderMailer } from './services/mailer.js';
 import { createOrderFulfillmentService } from './services/orderFulfillment.js';
 
 export interface BuildAppOptions {
@@ -26,12 +27,16 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
   const db = openDatabase(env.DATABASE_PATH);
   const repo = new OrdersRepository(db);
+  const mailer = createOrderMailer({ env, repo, logger: app.log });
   let telegramBot: ReturnType<typeof createTelegramBotService> | null = null;
   const fulfillment = createOrderFulfillmentService({
     repo,
     env,
     onOrderReady: async (order) => {
-      await telegramBot?.deliverReadyOrder(order);
+      await Promise.allSettled([
+        telegramBot?.deliverReadyOrder(order),
+        mailer.sendOrderReadyEmail(order),
+      ]);
     },
     onBackgroundError: (orderId, err) => {
       app.log.warn({ orderId, err }, 'Background order fulfillment failed; will retry on download');

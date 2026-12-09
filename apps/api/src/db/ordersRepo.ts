@@ -24,6 +24,7 @@ export interface OrderRecord {
   paidRawOutSum: string | null;
   telegramChatId: string | null;
   telegramDeliveredAt: string | null;
+  emailSentAt: string | null;
   createdAt: string;
   paidAt: string | null;
   readyAt: string | null;
@@ -55,6 +56,7 @@ interface RawOrderRow {
   paid_raw_out_sum: string | null;
   telegram_chat_id: string | null;
   telegram_delivered_at: string | null;
+  email_sent_at: string | null;
   created_at: string;
   paid_at: string | null;
   ready_at: string | null;
@@ -112,6 +114,7 @@ function mapOrderRow(row: RawOrderRow): OrderRecord {
     paidRawOutSum: row.paid_raw_out_sum,
     telegramChatId: row.telegram_chat_id,
     telegramDeliveredAt: row.telegram_delivered_at,
+    emailSentAt: row.email_sent_at,
     createdAt: row.created_at,
     paidAt: row.paid_at,
     readyAt: row.ready_at,
@@ -363,6 +366,25 @@ export class OrdersRepository {
   resetTelegramDelivery(orderId: string): void {
     this.db
       .prepare('UPDATE orders SET telegram_delivered_at = NULL WHERE id = ?')
+      .run(orderId);
+  }
+
+  claimEmailDelivery(orderId: string): boolean {
+    const res = this.db
+      .prepare(
+        `
+        UPDATE orders
+        SET email_sent_at = datetime('now')
+        WHERE id = ? AND email IS NOT NULL AND email_sent_at IS NULL
+        `,
+      )
+      .run(orderId);
+    return Number(res.changes) > 0;
+  }
+
+  resetEmailDelivery(orderId: string): void {
+    this.db
+      .prepare('UPDATE orders SET email_sent_at = NULL WHERE id = ?')
       .run(orderId);
   }
 }

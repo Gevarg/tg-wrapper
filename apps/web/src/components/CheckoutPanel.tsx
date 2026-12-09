@@ -228,7 +228,9 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
 
             <div className="form-field">
               <label htmlFor="checkout-email" className="form-label">
-                Email для чека (необязательно)
+                {tariff === 'pack5'
+                  ? 'Email для чека, ссылок и промо-кода на 4 чата (необязательно)'
+                  : 'Email для чека и ссылок на скачивание (необязательно)'}
               </label>
               <input
                 id="checkout-email"

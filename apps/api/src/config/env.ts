@@ -24,6 +24,13 @@ const EnvSchema = z.object({
   TELEGRAM_BOT_MODE: z.enum(['disabled', 'polling', 'webhook']).default('polling'),
   TELEGRAM_WEBHOOK_SECRET: z.string().default(''),
   TELEGRAM_API_BASE_URL: z.string().url().default('https://api.telegram.org'),
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
+  SMTP_SECURE: z.enum(['true', 'false']).default('true'),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  SMTP_FROM: z.string().default('Итоги года 2026 <noreply@tg-wrapped-2026.online>'),
+  SMTP_REPLY_TO: z.string().default('support@tg-wrapped-2026.online'),
 });
 
 export type EnvConfig = z.infer<typeof EnvSchema>;
@@ -56,6 +63,13 @@ export function loadEnv(
     TELEGRAM_BOT_MODE: nonEmpty(source.TELEGRAM_BOT_MODE)?.toLowerCase(),
     TELEGRAM_WEBHOOK_SECRET: nonEmpty(source.TELEGRAM_WEBHOOK_SECRET) ?? '',
     TELEGRAM_API_BASE_URL: nonEmpty(source.TELEGRAM_API_BASE_URL),
+    SMTP_HOST: nonEmpty(source.SMTP_HOST) ?? '',
+    SMTP_PORT: nonEmpty(source.SMTP_PORT),
+    SMTP_SECURE: nonEmpty(source.SMTP_SECURE)?.toLowerCase(),
+    SMTP_USER: nonEmpty(source.SMTP_USER) ?? '',
+    SMTP_PASS: nonEmpty(source.SMTP_PASS) ?? '',
+    SMTP_FROM: nonEmpty(source.SMTP_FROM),
+    SMTP_REPLY_TO: nonEmpty(source.SMTP_REPLY_TO),
   });
 
   const definedOverrides = Object.fromEntries(

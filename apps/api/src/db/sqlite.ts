@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS orders (
   paid_raw_out_sum TEXT,
   telegram_chat_id TEXT,
   telegram_delivered_at TEXT,
+  email_sent_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   paid_at TEXT,
   ready_at TEXT
@@ -43,6 +44,9 @@ function ensureOrderTelegramColumns(db: DatabaseSync): void {
   }
   if (!existing.has('telegram_delivered_at')) {
     db.exec('ALTER TABLE orders ADD COLUMN telegram_delivered_at TEXT;');
+  }
+  if (!existing.has('email_sent_at')) {
+    db.exec('ALTER TABLE orders ADD COLUMN email_sent_at TEXT;');
   }
 }
 
