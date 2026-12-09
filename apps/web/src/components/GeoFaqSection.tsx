@@ -4,7 +4,7 @@ interface FaqEntry {
   defaultOpen?: boolean;
 }
 
-const HOW_STEPS = [
+export const HOW_STEPS = [
   {
     step: '01',
     title: 'Экспортируйте result.json',
@@ -13,7 +13,7 @@ const HOW_STEPS = [
   {
     step: '02',
     title: 'Локальный разбор в браузере',
-    text: 'Перетащите файл до 100 МБ на страницу. Web Worker соберёт метрики на вашем устройстве без загрузки переписки на сервер.',
+    text: 'Перетащите до 5 файлов (до 100 МБ каждый) на страницу. Web Worker соберёт метрики на вашем устройстве без загрузки переписки на сервер.',
   },
   {
     step: '03',
@@ -66,24 +66,13 @@ export function GeoFaqSection() {
       <div className="band-inner pricing-inner">
         <div className="pricing-head">
           <h2 id="faq-title" className="section-title">
-            Как сделать итоги года за 3 шага
+            Частые вопросы
           </h2>
           <p className="section-subtitle">
-            Работает с каналами и групповыми чатами прямо в браузере
+            Приватность, экспорт из Telegram Desktop и состав HD-пакета
           </p>
         </div>
 
-        <ol className="how-steps-grid">
-          {HOW_STEPS.map((item) => (
-            <li key={item.step} className="how-step-card">
-              <span className="how-step-num">{item.step}</span>
-              <h3>{item.title}</h3>
-              <p>{item.text}</p>
-            </li>
-          ))}
-        </ol>
-
-        <h3 className="faq-subheading">Частые вопросы</h3>
         <div className="faq-list">
           {FAQ_ENTRIES.map((item) => (
             <details

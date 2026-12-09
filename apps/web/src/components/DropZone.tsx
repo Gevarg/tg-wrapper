@@ -117,8 +117,6 @@ export function DropZone({
         </div>
       </div>
 
-      <p className="dropzone-helper">Telegram Desktop → ⋮ → Экспорт истории чата → формат JSON</p>
-
       {error && (
         <div className="alert alert--error" role="alert" data-testid="parser-error">
           {error}

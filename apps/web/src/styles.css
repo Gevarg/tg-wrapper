@@ -1226,6 +1226,16 @@ code {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
+  text-align: left;
+}
+
+.hero-how-steps {
+  max-width: 960px;
+  margin: 26px auto 0;
+}
+
+.how-steps-grid--hero {
+  margin: 0;
 }
 
 @media (max-width: 860px) {

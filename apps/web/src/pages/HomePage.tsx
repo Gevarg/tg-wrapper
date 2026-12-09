@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PREVIEW_HEIGHT, PREVIEW_WIDTH, renderPreviewCard } from '../canvas/renderPreviewCards';
 import { CheckoutPanel } from '../components/CheckoutPanel';
 import { DropZone, MAX_BATCH_FILES } from '../components/DropZone';
-import { GeoFaqSection } from '../components/GeoFaqSection';
+import { GeoFaqSection, HOW_STEPS } from '../components/GeoFaqSection';
 import { PreviewGallery } from '../components/PreviewGallery';
 import { DEMO_PREVIEW_STATS } from '../data/demoStats';
 import type { CardTheme, UploadedChatItem } from '../types/stats';
@@ -204,6 +204,18 @@ export function HomePage({ onNavigate }: HomePageProps) {
             onClearAll={handleClearAll}
             fileInputRef={fileInputRef}
           />
+
+          <div className="hero-how-steps" aria-label="Как сделать итоги года за 3 шага">
+            <ol className="how-steps-grid how-steps-grid--hero">
+              {HOW_STEPS.map((item) => (
+                <li key={item.step} className="how-step-card">
+                  <span className="how-step-num">{item.step}</span>
+                  <h3>{item.title}</h3>
+                  <p>{item.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
 
         <div className="band-inner hero-showcase" aria-label="Живой пример карточек-сторис">
