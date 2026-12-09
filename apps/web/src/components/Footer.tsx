@@ -15,7 +15,7 @@ export function getLegalRequisites(): LegalRequisites {
     inn: import.meta.env.VITE_SMZ_INN?.trim() || '463243548883',
     ogrn: import.meta.env.VITE_SMZ_OGRN?.trim() || '',
     email: import.meta.env.VITE_SMZ_EMAIL?.trim() || 'gevarg97@gmail.com',
-    phone: import.meta.env.VITE_SMZ_PHONE?.trim() || '+7 999 605-57-36',
+    phone: import.meta.env.VITE_SMZ_PHONE?.trim() || '+7 999 608-95-31',
     brandDomain: import.meta.env.VITE_BRAND_DOMAIN?.trim() || 'tg-wrapped-2026.online',
   };
 }

@@ -98,7 +98,7 @@ cp .env.example .env
 | `VITE_SMZ_FULL_NAME` | ФИО самозанятого для подвала и оферты | `Геворгян Артур Арамович` |
 | `VITE_SMZ_INN` | ИНН самозанятого (12 цифр) | `463243548883` |
 | `VITE_SMZ_EMAIL` | Контактный email для подвала и оферты | `gevarg97@gmail.com` |
-| `VITE_SMZ_PHONE` | Контактный телефон для подвала и оферты | `+7 999 605-57-36` |
+| `VITE_SMZ_PHONE` | Контактный телефон для подвала и оферты | `+7 999 608-95-31` |
 | `VITE_YANDEX_METRIKA_ID` | ID счётчика Яндекс Метрики (пусто = полностью отключена) | `""` |
 
 > **Важно**: переменные `VITE_*` вшиваются в статический JS-бандл на этапе `npm run build` (и на этапе сборки Docker-образа `web`). Никогда не записывайте пароли Robokassa или `PROXYAPI_KEY` в переменные с префиксом `VITE_`.
@@ -229,7 +229,7 @@ VITE_BRAND_DOMAIN=tg-wrapped-2026.online
 VITE_SMZ_FULL_NAME=Геворгян Артур Арамович
 VITE_SMZ_INN=463243548883
 VITE_SMZ_EMAIL=gevarg97@gmail.com
-VITE_SMZ_PHONE=+7 999 605-57-36
+VITE_SMZ_PHONE=+7 999 608-95-31
 VITE_YANDEX_METRIKA_ID=
 ```
 
@@ -338,7 +338,7 @@ VITE_BRAND_DOMAIN=tg-wrapped-2026.online
 VITE_SMZ_FULL_NAME=Геворгян Артур Арамович
 VITE_SMZ_INN=463243548883
 VITE_SMZ_EMAIL=gevarg97@gmail.com
-VITE_SMZ_PHONE=+7 999 605-57-36
+VITE_SMZ_PHONE=+7 999 608-95-31
 VITE_YANDEX_METRIKA_ID=
 # + боевые ключи ROBOKASSA_* и PROXYAPI_KEY
 ```

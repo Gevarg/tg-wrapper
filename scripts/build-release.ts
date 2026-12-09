@@ -223,7 +223,7 @@ async function main(): Promise<void> {
       VITE_SMZ_INN: '463243548883',
       VITE_SMZ_OGRN: '',
       VITE_SMZ_EMAIL: 'gevarg97@gmail.com',
-      VITE_SMZ_PHONE: '+7 999 605-57-36',
+      VITE_SMZ_PHONE: '+7 999 608-95-31',
       VITE_YANDEX_METRIKA_ID: '',
     },
   });
