@@ -489,6 +489,138 @@ code {
   color: #1e40af;
 }
 
+.dropzone--full {
+  opacity: 0.78;
+}
+
+.uploaded-files-box {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(11, 59, 46, 0.14);
+  box-shadow: 0 8px 24px rgba(11, 59, 46, 0.06);
+  text-align: left;
+}
+
+.uploaded-files-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.uploaded-files-title {
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+
+.uploaded-files-title strong {
+  color: var(--spruce);
+}
+
+.uploaded-files-clear {
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #b91c1c;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.uploaded-files-clear:hover {
+  background: rgba(185, 28, 28, 0.08);
+}
+
+.uploaded-files-ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.uploaded-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(248, 250, 252, 0.95);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.uploaded-file-row--primary {
+  background: rgba(236, 248, 243, 0.85);
+  border-color: rgba(14, 90, 70, 0.24);
+}
+
+.uploaded-file-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.uploaded-file-name {
+  font-size: 0.92rem;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.uploaded-file-chat {
+  color: var(--spruce);
+  font-weight: 600;
+}
+
+.uploaded-file-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.uploaded-file-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(14, 90, 70, 0.14);
+  color: var(--spruce);
+  font-weight: 700;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+}
+
+.uploaded-file-remove {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #ffffff;
+  color: var(--ink-muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.uploaded-file-remove:hover {
+  background: #fef2f2;
+  border-color: rgba(220, 38, 38, 0.35);
+  color: #b91c1c;
+}
+
 .stats-summary-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));

@@ -17,6 +17,14 @@ function escapeHtml(raw: string): string {
     .replaceAll("'", '&#39;');
 }
 
+function pluralChatsRu(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${count} чат`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} чата`;
+  return `${count} чатов`;
+}
+
 export function buildOrderReadyEmailContent(
   order: OrderRecord,
   publicWebUrl: string,
@@ -25,24 +33,31 @@ export function buildOrderReadyEmailContent(
   const baseUrl = publicWebUrl.replace(/\/+$/, '');
   const zipUrl = `${baseUrl}/api/orders/${encodeURIComponent(order.id)}/download?format=zip&accessToken=${encodeURIComponent(order.accessToken)}`;
   const pdfUrl = `${baseUrl}/api/orders/${encodeURIComponent(order.id)}/download?format=pdf&accessToken=${encodeURIComponent(order.accessToken)}`;
-  const chatTitle = order.stats.chatTitle;
-  const safeChatTitle = escapeHtml(chatTitle);
+  const allTitles = [order.stats.chatTitle, ...order.extraStats.map((s) => s.chatTitle)];
+  const chatCount = allTitles.length;
+  const remainingPromoCount = Math.max(0, 5 - chatCount);
+  const chatSummaryLabel =
+    chatCount === 1
+      ? `«${allTitles[0] ?? 'Telegram'}»`
+      : `${pluralChatsRu(chatCount)} (${allTitles.join(', ')})`;
+  const safeChatSummary = escapeHtml(chatSummaryLabel);
   const safeSupportEmail = escapeHtml(supportEmail);
-  const hasPromo = Boolean(order.promoToken && order.tariff === 'pack5');
+  const hasPromo = Boolean(order.promoToken && order.tariff === 'pack5' && remainingPromoCount > 0);
+  const promoLabel = pluralChatsRu(remainingPromoCount);
 
   const subject = hasPromo
-    ? `Ваш командный пакет «Итоги года 2026» и промо-код на 4 чата`
-    : `Ваш HD-пакет «Итоги года 2026» готов — ${chatTitle}`;
+    ? `Ваш командный пакет «Итоги года 2026» и промо-код на ${promoLabel}`
+    : `Ваш HD-пакет «Итоги года 2026» готов — ${allTitles[0] ?? 'Telegram'}`;
 
   const textLines = [
     `Здравствуйте!`,
     ``,
-    `Ваш HD-пакет «Итоги года 2026» для «${chatTitle}» готов к скачиванию.`,
+    `Ваш HD-пакет «Итоги года 2026» для ${chatSummaryLabel} готов к скачиванию.`,
     ``,
-    `Скачать ZIP (7 HD-карточек 1080×1920 PNG):`,
+    `Скачать ZIP (${7 * chatCount} HD-карточек 1080×1920 PNG):`,
     zipUrl,
     ``,
-    `Скачать PDF (единый 7-страничный отчёт):`,
+    `Скачать PDF (единый отчёт на ${7 * chatCount} стр.):`,
     pdfUrl,
   ];
 
@@ -50,11 +65,11 @@ export function buildOrderReadyEmailContent(
     textLines.push(
       ``,
       `========================================`,
-      `ПРОМО-КОД ЕЩЁ НА 4 HD-ГЕНЕРАЦИИ (Командный пакет):`,
+      `ПРОМО-КОД ЕЩЁ НА ${promoLabel.toUpperCase()} (Командный пакет):`,
       order.promoToken,
       `========================================`,
       `Как применить: загрузите следующий result.json на ${baseUrl}/,`,
-      `прокрутите до блока оплаты и вставьте этот код в поле «Есть промо-код от командного пакета».`,
+      `прокрутите до блока оплаты и вставьте этот код в поле «Промо-токен pack5».`,
     );
   }
 
@@ -69,7 +84,7 @@ export function buildOrderReadyEmailContent(
       ? `
         <div style="margin:24px 0;padding:20px 22px;border-radius:14px;background:#fefce8;border:2px solid #f59e0b;">
           <div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#b45309;margin-bottom:8px;">
-            Промо-код ещё на 4 чата (Командный пакет)
+            Промо-код ещё на ${escapeHtml(promoLabel)} (Командный пакет)
           </div>
           <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;font-weight:700;color:#0f172a;background:#ffffff;padding:12px 16px;border-radius:10px;border:1px dashed #d97706;word-break:break-all;">
             ${escapeHtml(order.promoToken)}
@@ -94,15 +109,15 @@ export function buildOrderReadyEmailContent(
       </div>
       <div style="padding:26px 28px;">
         <p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#334155;">
-          Карточки <strong>1080×1920 PNG</strong> без водяного знака и AI-разбор для чата <strong>«${safeChatTitle}»</strong> успешно сформированы.
+          Карточки <strong>1080×1920 PNG</strong> без водяного знака и AI-разбор для <strong>${safeChatSummary}</strong> успешно сформированы.
         </p>
         ${promoBlockHtml}
         <div style="margin:22px 0;">
           <a href="${escapeHtml(zipUrl)}" style="display:inline-block;padding:12px 20px;margin:0 10px 10px 0;background:#0f766e;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:600;font-size:14px;">
-            Скачать ZIP (7 HD PNG)
+            Скачать ZIP (${7 * chatCount} HD PNG)
           </a>
           <a href="${escapeHtml(pdfUrl)}" style="display:inline-block;padding:12px 20px;margin:0 0 10px 0;background:#0f172a;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:600;font-size:14px;">
-            Скачать PDF (7 страниц)
+            Скачать PDF (${7 * chatCount} стр.)
           </a>
         </div>
         <p style="margin:18px 0 0;font-size:13px;line-height:1.5;color:#64748b;border-top:1px solid #e2e8f0;padding-top:16px;">

@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS orders (
   pdn_consent INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'PENDING',
   stats_json TEXT NOT NULL,
+  extra_stats_json TEXT,
   ai_json TEXT,
   zip_blob BLOB,
   pdf_blob BLOB,
@@ -47,6 +48,9 @@ function ensureOrderTelegramColumns(db: DatabaseSync): void {
   }
   if (!existing.has('email_sent_at')) {
     db.exec('ALTER TABLE orders ADD COLUMN email_sent_at TEXT;');
+  }
+  if (!existing.has('extra_stats_json')) {
+    db.exec('ALTER TABLE orders ADD COLUMN extra_stats_json TEXT;');
   }
 }
 

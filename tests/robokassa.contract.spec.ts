@@ -589,4 +589,125 @@ describe('Robokassa Payment Contract & Fastify API (real SUT + SQLite :memory:)'
       .sort((a, b) => a - b);
     expect(remainingList).toEqual([0, 1, 2, 3]);
   }, 45_000);
+
+  it('calculates multi-chat single total (3 chats = 747.00), mints exact remaining pack5 uses (5 - 3 = 2), bundles 21 PNGs, and redeems multi-chat batches', async () => {
+    const chat2 = { ...sampleStats, chatTitle: 'Маркетинг 2026' };
+    const chat3 = { ...sampleStats, chatTitle: 'Канал Новостей' };
+
+    // 3 chats on single tariff -> 249.00 * 3 = 747.00
+    const single3Res = await app.inject({
+      method: 'POST',
+      url: '/api/orders',
+      payload: {
+        stats: sampleStats,
+        extraStats: [chat2, chat3],
+        theme: 'new_year_gradient',
+        tariff: 'single',
+      },
+    });
+    expect(single3Res.statusCode).toBe(201);
+    const single3 = single3Res.json<{ amount: string; chatCount: number }>();
+    expect(single3.amount).toBe('747.00');
+    expect(single3.chatCount).toBe(3);
+
+    // 3 chats on pack5 tariff -> 999.00 and promoToken with remainingUses = 2
+    const pack3Res = await app.inject({
+      method: 'POST',
+      url: '/api/orders',
+      payload: {
+        stats: sampleStats,
+        extraStats: [chat2, chat3],
+        theme: 'new_year_gradient',
+        tariff: 'pack5',
+      },
+    });
+    expect(pack3Res.statusCode).toBe(201);
+    const pack3 = pack3Res.json<{
+      orderId: string;
+      accessToken: string;
+      invId: number;
+      amount: string;
+      chatCount: number;
+    }>();
+    expect(pack3.amount).toBe('999.00');
+    expect(pack3.chatCount).toBe(3);
+
+    const sig = computeSignature(
+      [
+        '999.00',
+        String(pack3.invId),
+        password2,
+        `Shp_orderId=${pack3.orderId}`,
+        'Shp_tariff=pack5',
+      ],
+      'sha256',
+    );
+    const hookRes = await app.inject({
+      method: 'POST',
+      url: '/api/robokassa/result',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      payload: new URLSearchParams({
+        OutSum: '999.00',
+        InvId: String(pack3.invId),
+        SignatureValue: sig,
+        Shp_orderId: pack3.orderId,
+        Shp_tariff: 'pack5',
+      }).toString(),
+    });
+    expect(hookRes.statusCode).toBe(200);
+
+    await waitForOrderReady(pack3.orderId, pack3.accessToken);
+
+    const status = (
+      await app.inject({
+        method: 'GET',
+        url: `/api/orders/${pack3.orderId}?accessToken=${pack3.accessToken}`,
+      })
+    ).json<{
+      chatCount: number;
+      promoToken: string | null;
+      promoRemainingUses: number | null;
+    }>();
+    expect(status.chatCount).toBe(3);
+    expect(status.promoToken).toMatch(/^PACK5-[A-F0-9]{16}$/);
+    expect(status.promoRemainingUses).toBe(2);
+
+    // Downloading ZIP contains 21 PNGs across 3 chat folders
+    const zipRes = await app.inject({
+      method: 'GET',
+      url: `/api/orders/${pack3.orderId}/download?format=zip&accessToken=${pack3.accessToken}`,
+    });
+    expect(zipRes.statusCode).toBe(200);
+    const JSZip = (await import('jszip')).default;
+    const zip = await JSZip.loadAsync(zipRes.rawPayload);
+    const pngNames = Object.keys(zip.files).filter((name) => name.endsWith('.png'));
+    expect(pngNames.length).toBe(21);
+
+    // Attempting to redeem 3 chats when only 2 uses remain -> 400
+    const tooManyRes = await app.inject({
+      method: 'POST',
+      url: '/api/orders/redeem',
+      payload: {
+        promoToken: status.promoToken!,
+        stats: sampleStats,
+        extraStats: [chat2, chat3],
+        theme: 'dark_neon',
+      },
+    });
+    expect(tooManyRes.statusCode).toBe(400);
+
+    // Redeeming 2 chats at once -> 201 and remainingUses = 0
+    const redeem2Res = await app.inject({
+      method: 'POST',
+      url: '/api/orders/redeem',
+      payload: {
+        promoToken: status.promoToken!,
+        stats: sampleStats,
+        extraStats: [chat2],
+        theme: 'dark_neon',
+      },
+    });
+    expect(redeem2Res.statusCode).toBe(201);
+    expect(redeem2Res.json<{ remainingUses: number }>().remainingUses).toBe(0);
+  }, 45_000);
 });

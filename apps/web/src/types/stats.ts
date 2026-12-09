@@ -58,3 +58,9 @@ export interface StatsPayload {
   topWords: WordStat[];
   quotes: string[];
 }
+
+export interface UploadedChatItem {
+  id: string;
+  fileName: string;
+  stats: StatsPayload;
+}

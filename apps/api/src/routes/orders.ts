@@ -8,6 +8,15 @@ import { buildRobokassaPaymentUrl } from '../services/robokassa.js';
 
 const ORDER_BODY_LIMIT_BYTES = 51_200;
 
+function multiplyPriceRub(unitPrice: string, count: number): string {
+  const [rubStr = '0', kopStr = '00'] = unitPrice.split('.');
+  const unitKop = Number(rubStr) * 100 + Number(kopStr.padEnd(2, '0').slice(0, 2));
+  const totalKop = unitKop * Math.max(1, count);
+  const rub = Math.floor(totalKop / 100);
+  const kop = totalKop % 100;
+  return `${rub}.${String(kop).padStart(2, '0')}`;
+}
+
 function extractAccessToken(request: FastifyRequest): string | null {
   const query = request.query as Record<string, unknown> | undefined;
   const queryToken = typeof query?.accessToken === 'string' ? query.accessToken.trim() : '';
@@ -55,15 +64,18 @@ export async function registerOrdersRoutes(
         });
       }
 
-      const { stats, theme, tariff, email, pdnConsent } = parsed.data;
+      const { stats, extraStats, theme, tariff, email, pdnConsent } = parsed.data;
       if (email && pdnConsent !== true) {
         return reply.status(400).send({
           error: 'Необходимо согласие на обработку персональных данных',
         });
       }
 
+      const chatCount = 1 + extraStats.length;
       const outSum =
-        tariff === 'pack5' ? deps.env.ROBOKASSA_PACK5_PRICE_RUB : deps.env.ROBOKASSA_PRICE_RUB;
+        tariff === 'pack5'
+          ? deps.env.ROBOKASSA_PACK5_PRICE_RUB
+          : multiplyPriceRub(deps.env.ROBOKASSA_PRICE_RUB, chatCount);
 
       const order = deps.repo.createOrder({
         tariff,
@@ -72,12 +84,15 @@ export async function registerOrdersRoutes(
         email: email ?? null,
         pdnConsent: Boolean(pdnConsent),
         stats,
+        extraStats,
       });
 
       const description =
         tariff === 'pack5'
-          ? 'Itogi goda 2026 Telegram Pack5'
-          : 'Itogi goda 2026 Telegram HD';
+          ? `Itogi goda 2026 Telegram Pack5 (${chatCount})`
+          : chatCount > 1
+            ? `Itogi goda 2026 Telegram HD x${chatCount}`
+            : 'Itogi goda 2026 Telegram HD';
 
       const paymentUrl = buildRobokassaPaymentUrl(
         {
@@ -99,6 +114,7 @@ export async function registerOrdersRoutes(
         invId: order.invId,
         amount: order.outSum,
         tariff: order.tariff,
+        chatCount,
         status: order.status,
         paymentUrl,
       });
@@ -120,6 +136,11 @@ export async function registerOrdersRoutes(
       }
 
       const redeemed = deps.repo.redeemPromoToken(parsed.data);
+      if (redeemed.kind === 'insufficient_uses') {
+        return reply.status(400).send({
+          error: `На промо-токене осталось ${redeemed.availableUses} генерац., а загружено ${redeemed.neededUses} чатов. Уберите лишние файлы или оформите новый заказ.`,
+        });
+      }
       if (redeemed.kind === 'invalid_or_exhausted') {
         return reply.status(403).send({
           error: 'Промо-токен недействителен или исчерпан',
@@ -168,6 +189,8 @@ export async function registerOrdersRoutes(
       tariff: order.tariff,
       theme: order.theme,
       amount: order.outSum,
+      chatCount: 1 + order.extraStats.length,
+      chatTitles: [order.stats.chatTitle, ...order.extraStats.map((s) => s.chatTitle)],
       promoToken: order.promoToken,
       promoRemainingUses,
       createdAt: order.createdAt,

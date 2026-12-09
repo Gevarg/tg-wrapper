@@ -16,6 +16,7 @@ export interface OrderRecord {
   pdnConsent: boolean;
   status: OrderStatus;
   stats: StatsPayload;
+  extraStats: StatsPayload[];
   aiSummary: AiSummary | null;
   zipBlob: Buffer | null;
   pdfBlob: Buffer | null;
@@ -48,6 +49,7 @@ interface RawOrderRow {
   pdn_consent: number;
   status: string;
   stats_json: string;
+  extra_stats_json: string | null;
   ai_json: string | null;
   zip_blob: Uint8Array | null;
   pdf_blob: Uint8Array | null;
@@ -106,6 +108,9 @@ function mapOrderRow(row: RawOrderRow): OrderRecord {
     pdnConsent: row.pdn_consent === 1,
     status: row.status as OrderStatus,
     stats: JSON.parse(row.stats_json) as StatsPayload,
+    extraStats: row.extra_stats_json
+      ? (JSON.parse(row.extra_stats_json) as StatsPayload[])
+      : [],
     aiSummary: row.ai_json ? (JSON.parse(row.ai_json) as AiSummary) : null,
     zipBlob: toBufferOrNull(row.zip_blob),
     pdfBlob: toBufferOrNull(row.pdf_blob),
@@ -128,6 +133,7 @@ export interface CreateOrderParams {
   email: string | null;
   pdnConsent: boolean;
   stats: StatsPayload;
+  extraStats?: StatsPayload[];
   telegramChatId?: string | null;
 }
 
@@ -139,6 +145,7 @@ export type MarkPaidResult =
 
 export type RedeemPromoResult =
   | { kind: 'invalid_or_exhausted' }
+  | { kind: 'insufficient_uses'; availableUses: number; neededUses: number }
   | { kind: 'redeemed'; order: OrderRecord; remainingUses: number };
 
 export class OrdersRepository {
@@ -148,6 +155,10 @@ export class OrdersRepository {
     const id = randomUUID();
     const accessToken = randomBytes(24).toString('hex');
     const statsJson = JSON.stringify(params.stats);
+    const extraStatsJson =
+      params.extraStats && params.extraStats.length > 0
+        ? JSON.stringify(params.extraStats)
+        : null;
 
     const stmt = this.db.prepare(`
       INSERT INTO orders (
@@ -160,8 +171,9 @@ export class OrdersRepository {
         pdn_consent,
         status,
         stats_json,
+        extra_stats_json,
         telegram_chat_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)
     `);
 
     stmt.run(
@@ -173,6 +185,7 @@ export class OrdersRepository {
       params.email,
       params.pdnConsent ? 1 : 0,
       statsJson,
+      extraStatsJson,
       params.telegramChatId ?? null,
     );
 
@@ -225,17 +238,19 @@ export class OrdersRepository {
         return { kind: 'already_paid', order: existing };
       }
 
+      const chatCount = 1 + existing.extraStats.length;
+      const promoUsesToMint = Math.max(0, 5 - chatCount);
       let promoToken: string | null = existing.promoToken;
-      if (existing.tariff === 'pack5' && !promoToken) {
+      if (existing.tariff === 'pack5' && !promoToken && promoUsesToMint > 0) {
         promoToken = `PACK5-${randomBytes(8).toString('hex').toUpperCase()}`;
         this.db
           .prepare(
             `
             INSERT INTO promo_tokens (token, source_order_id, remaining_uses)
-            VALUES (?, ?, 4)
+            VALUES (?, ?, ?)
             `,
           )
-          .run(promoToken, existing.id);
+          .run(promoToken, existing.id, promoUsesToMint);
       }
 
       this.db
@@ -263,20 +278,32 @@ export class OrdersRepository {
   redeemPromoToken(params: {
     promoToken: string;
     stats: StatsPayload;
+    extraStats?: StatsPayload[];
     theme: CardTheme;
   }): RedeemPromoResult {
     return runInImmediateTransaction(this.db, () => {
+      const extraStats = params.extraStats ?? [];
+      const neededUses = 1 + extraStats.length;
+
       const updateToken = this.db
         .prepare(
           `
           UPDATE promo_tokens
-          SET remaining_uses = remaining_uses - 1
-          WHERE token = ? AND remaining_uses > 0
+          SET remaining_uses = remaining_uses - ?
+          WHERE token = ? AND remaining_uses >= ?
           `,
         )
-        .run(params.promoToken);
+        .run(neededUses, params.promoToken, neededUses);
 
       if (Number(updateToken.changes) === 0) {
+        const existingToken = this.getPromoToken(params.promoToken);
+        if (existingToken && existingToken.remainingUses > 0 && existingToken.remainingUses < neededUses) {
+          return {
+            kind: 'insufficient_uses',
+            availableUses: existingToken.remainingUses,
+            neededUses,
+          };
+        }
         return { kind: 'invalid_or_exhausted' };
       }
 
@@ -286,6 +313,7 @@ export class OrdersRepository {
       const id = randomUUID();
       const accessToken = randomBytes(24).toString('hex');
       const statsJson = JSON.stringify(params.stats);
+      const extraStatsJson = extraStats.length > 0 ? JSON.stringify(extraStats) : null;
 
       this.db
         .prepare(
@@ -300,13 +328,14 @@ export class OrdersRepository {
             pdn_consent,
             status,
             stats_json,
+            extra_stats_json,
             redeemed_from_token,
             paid_raw_out_sum,
             paid_at
-          ) VALUES (?, ?, 'redeem', ?, '0.00', NULL, 0, 'PAID', ?, ?, '0.00', datetime('now'))
+          ) VALUES (?, ?, 'redeem', ?, '0.00', NULL, 0, 'PAID', ?, ?, ?, '0.00', datetime('now'))
           `,
         )
-        .run(id, accessToken, params.theme, statsJson, params.promoToken);
+        .run(id, accessToken, params.theme, statsJson, extraStatsJson, params.promoToken);
 
       const created = this.getOrderById(id);
       if (!created) {

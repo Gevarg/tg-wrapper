@@ -45,6 +45,7 @@ export const CreateOrderResponseSchema = z.object({
   invId: z.number().int().positive(),
   amount: z.string().min(1),
   tariff: z.enum(['single', 'pack5']),
+  chatCount: z.number().int().positive().optional().default(1),
   status: z.enum(['PENDING', 'PAID', 'READY']),
   paymentUrl: z.string().url(),
 });
@@ -62,6 +63,8 @@ export const OrderStatusResponseSchema = z.object({
   tariff: z.enum(['single', 'pack5', 'redeem']),
   theme: z.enum(['dark_neon', 'office_minimal', 'new_year_gradient']),
   amount: z.string().min(1),
+  chatCount: z.number().int().positive().optional().default(1),
+  chatTitles: z.array(z.string()).optional().default([]),
   promoToken: z.string().nullable().optional().default(null),
   promoRemainingUses: z.number().int().nonnegative().nullable().optional().default(null),
   createdAt: z.string(),
@@ -93,6 +96,7 @@ async function parseErrorMessage(response: Response, fallback: string): Promise<
 
 export async function createOrder(input: {
   stats: StatsPayload;
+  extraStats?: StatsPayload[];
   theme: CardTheme;
   tariff: TariffType;
   email?: string;
@@ -100,8 +104,10 @@ export async function createOrder(input: {
 }): Promise<CreateOrderResponse> {
   const base = getApiBaseUrl();
   const trimmedEmail = input.email?.trim() ?? '';
+  const extraStats = input.extraStats && input.extraStats.length > 0 ? input.extraStats : undefined;
   const body = {
     stats: input.stats,
+    ...(extraStats ? { extraStats } : {}),
     theme: input.theme,
     tariff: input.tariff,
     ...(trimmedEmail ? { email: trimmedEmail, pdnConsent: input.pdnConsent } : { pdnConsent: input.pdnConsent }),
@@ -124,15 +130,18 @@ export async function createOrder(input: {
 export async function redeemPromoToken(input: {
   promoToken: string;
   stats: StatsPayload;
+  extraStats?: StatsPayload[];
   theme: CardTheme;
 }): Promise<RedeemOrderResponse> {
   const base = getApiBaseUrl();
+  const extraStats = input.extraStats && input.extraStats.length > 0 ? input.extraStats : undefined;
   const response = await fetch(`${base}/api/orders/redeem`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       promoToken: input.promoToken.trim(),
       stats: input.stats,
+      ...(extraStats ? { extraStats } : {}),
       theme: input.theme,
     }),
   });

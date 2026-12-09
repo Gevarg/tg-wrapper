@@ -12,6 +12,7 @@ import { ThemeSelector } from './ThemeSelector';
 
 interface PreviewGalleryProps {
   stats: StatsPayload | null;
+  uploadedCount?: number;
   theme: CardTheme;
   onThemeChange: (theme: CardTheme) => void;
   onRequestUpload: () => void;
@@ -19,6 +20,7 @@ interface PreviewGalleryProps {
 
 export function PreviewGallery({
   stats,
+  uploadedCount = 0,
   theme,
   onThemeChange,
   onRequestUpload,
@@ -122,7 +124,9 @@ export function PreviewGallery({
             <p className="section-subtitle">
               {isDemo
                 ? 'Переключайте темы оформления — после загрузки файла здесь сразу появятся ваши итоги.'
-                : 'Превью 540×960 с защитной переливной меткой только для просмотра. Чистые 7 PNG 1080×1920 и PDF — в пакете ниже.'}
+                : uploadedCount > 1
+                  ? `Превью показано для первого загруженного чата («${stats.chatTitle}»). После оплаты HD-карточки 1080×1920, AI-разбор, ZIP и PDF сформируются сразу для всех ${uploadedCount} загруженных файлов.`
+                  : 'Превью 540×960 с защитной переливной меткой только для просмотра. Чистые 7 PNG 1080×1920 и PDF — в пакете ниже.'}
             </p>
           </div>
         </div>

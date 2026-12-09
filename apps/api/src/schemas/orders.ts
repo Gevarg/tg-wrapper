@@ -22,6 +22,7 @@ const OptionalEmailSchema = z
 
 export const CreateOrderSchema = z.object({
   stats: StatsPayloadSchema,
+  extraStats: z.array(StatsPayloadSchema).max(4).optional().default([]),
   theme: CardThemeSchema,
   tariff: TariffSchema.default('single'),
   email: OptionalEmailSchema,
@@ -32,6 +33,7 @@ export type CreateOrderInput = z.infer<typeof CreateOrderSchema>;
 export const RedeemOrderSchema = z.object({
   promoToken: z.string().trim().min(8).max(128),
   stats: StatsPayloadSchema,
+  extraStats: z.array(StatsPayloadSchema).max(4).optional().default([]),
   theme: CardThemeSchema,
 });
 export type RedeemOrderInput = z.infer<typeof RedeemOrderSchema>;

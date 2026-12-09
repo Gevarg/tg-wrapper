@@ -1,8 +1,19 @@
 import type { EnvConfig } from '../config/env.js';
 import type { OrderRecord, OrdersRepository } from '../db/ordersRepo.js';
-import { renderRecapCards } from './cardRenderer.js';
+import { renderRecapCards, type RenderedCard } from './cardRenderer.js';
 import { buildPdfPackage, buildZipPackage } from './packageBuilder.js';
 import { generateAiSummary } from './proxyApiAi.js';
+
+function toSafeFolderSegment(raw: string, index: number): string {
+  const cleaned = raw
+    .normalize('NFKD')
+    .replace(/[^a-zA-Zа-яА-ЯёЁ0-9_-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 32);
+  const prefix = String(index + 1).padStart(2, '0');
+  return cleaned.length > 0 ? `${prefix}-${cleaned}` : `${prefix}-chat`;
+}
 
 export interface OrderFulfillmentService {
   ensureOrderFulfilled(orderId: string): Promise<OrderRecord>;
@@ -18,16 +29,39 @@ export function createOrderFulfillmentService(deps: {
   const inFlight = new Map<string, Promise<void>>();
 
   async function runFulfillment(order: OrderRecord): Promise<void> {
-    const aiSummary = await generateAiSummary(order.stats, deps.env);
-    const cards = await renderRecapCards(order.stats, aiSummary, order.theme);
+    const allStats = [order.stats, ...order.extraStats];
+    const aiSummaries = await Promise.all(
+      allStats.map((stats) => generateAiSummary(stats, deps.env)),
+    );
+
+    const allCards: RenderedCard[] = [];
+    for (let i = 0; i < allStats.length; i += 1) {
+      const stats = allStats[i];
+      const summary = aiSummaries[i];
+      if (!stats || !summary) continue;
+
+      const rendered = await renderRecapCards(stats, summary, order.theme);
+      if (allStats.length === 1) {
+        allCards.push(...rendered);
+      } else {
+        const folder = toSafeFolderSegment(stats.chatTitle, i);
+        for (const card of rendered) {
+          allCards.push({
+            filename: `${folder}/${card.filename}`,
+            png: card.png,
+          });
+        }
+      }
+    }
+
     const [zipBlob, pdfBlob] = await Promise.all([
-      buildZipPackage(cards),
-      buildPdfPackage(cards),
+      buildZipPackage(allCards),
+      buildPdfPackage(allCards),
     ]);
 
     const readyOrder = deps.repo.markOrderReady({
       orderId: order.id,
-      aiSummary,
+      aiSummary: aiSummaries[0]!,
       zipBlob,
       pdfBlob,
     });

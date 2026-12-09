@@ -10,16 +10,42 @@ import {
   type OrderStatusResponse,
   type StoredOrderRef,
 } from '../lib/api';
-import type { CardTheme, StatsPayload, TariffType } from '../types/stats';
+import type { CardTheme, TariffType, UploadedChatItem } from '../types/stats';
 import { ArrowRightIcon, CheckCircleIcon, DownloadIcon, GiftIcon } from './Icons';
 
 interface CheckoutPanelProps {
-  stats: StatsPayload | null;
+  uploadedItems: UploadedChatItem[];
   theme: CardTheme;
   onNavigate: (path: string) => void;
 }
 
-export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) {
+const SINGLE_UNIT_PRICE_RUB = 249;
+const PACK5_PRICE_RUB = 999;
+
+function pluralChatsRu(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${count} чат`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} чата`;
+  return `${count} чатов`;
+}
+
+function pluralGenerationsRu(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${count} генерация`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} генерации`;
+  return `${count} генераций`;
+}
+
+export function CheckoutPanel({ uploadedItems, theme, onNavigate }: CheckoutPanelProps) {
+  const stats = uploadedItems[0]?.stats ?? null;
+  const extraStats = uploadedItems.slice(1).map((item) => item.stats);
+  const uploadedCount = uploadedItems.length;
+  const effectiveCount = Math.max(1, uploadedCount);
+  const singleTotalRub = SINGLE_UNIT_PRICE_RUB * effectiveCount;
+  const remainingPromoAfterPack5 = Math.max(0, 5 - effectiveCount);
+  const pack5SavingsRub = Math.max(0, SINGLE_UNIT_PRICE_RUB * 5 - PACK5_PRICE_RUB);
   const [tariff, setTariff] = useState<TariffType>('single');
   const [email, setEmail] = useState('');
   const [pdnConsent, setPdnConsent] = useState(false);
@@ -143,6 +169,7 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
     try {
       const created = await createOrder({
         stats,
+        extraStats,
         theme,
         tariff,
         email: trimmedEmail || undefined,
@@ -159,6 +186,8 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
         tariff: created.tariff,
         theme,
         amount: created.amount,
+        chatCount: created.chatCount ?? effectiveCount,
+        chatTitles: uploadedItems.map((item) => item.stats.chatTitle),
         promoToken: null,
         promoRemainingUses: null,
         createdAt: new Date().toISOString(),
@@ -190,6 +219,7 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
       const redeemed = await redeemPromoToken({
         promoToken: promoInput.trim(),
         stats,
+        extraStats,
         theme,
       });
 
@@ -251,10 +281,20 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
                 data-testid="tariff-single"
               >
                 <div className="tariff-header-row">
-                  <span>Разовый пакет</span>
+                  <span>
+                    {effectiveCount === 1
+                      ? 'Разовый пакет'
+                      : `Поштучно (${pluralChatsRu(effectiveCount)})`}
+                  </span>
                 </div>
-                <div className="tariff-price">249 ₽</div>
-                <div className="tariff-desc">1 чат или канал: все 7 карточек, ZIP и PDF.</div>
+                <div className="tariff-price" data-testid="single-tariff-price">
+                  {singleTotalRub.toLocaleString('ru-RU')} ₽
+                </div>
+                <div className="tariff-desc">
+                  {effectiveCount === 1
+                    ? '1 чат или канал: все 7 карточек, ZIP и PDF.'
+                    : `Все ${pluralChatsRu(effectiveCount)} сразу (${7 * effectiveCount} HD-карточек), единый ZIP и PDF.`}
+                </div>
               </button>
 
               <button
@@ -267,17 +307,25 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
               >
                 <div className="tariff-header-row">
                   <span>Командный (5 чатов)</span>
-                  <span className="tariff-pill">−20%</span>
+                  <span className="tariff-pill">
+                    {effectiveCount === 5 ? `−${pack5SavingsRub} ₽` : '−20%'}
+                  </span>
                 </div>
-                <div className="tariff-price">999 ₽</div>
-                <div className="tariff-desc">Текущий разбор + промо-токен ещё на 4 чата.</div>
+                <div className="tariff-price">{PACK5_PRICE_RUB} ₽</div>
+                <div className="tariff-desc" data-testid="pack5-tariff-desc">
+                  {remainingPromoAfterPack5 === 0
+                    ? 'Все 5 загруженных чатов сразу в одном архиве (лимит пакета 5/5).'
+                    : effectiveCount === 1
+                      ? 'Текущий разбор + промо-токен ещё на 4 чата.'
+                      : `Все ${pluralChatsRu(effectiveCount)} сразу + промо-токен ещё на ${pluralChatsRu(remainingPromoAfterPack5)}.`}
+                </div>
               </button>
             </div>
 
             <div className="form-field">
               <label htmlFor="checkout-email" className="form-label">
-                {tariff === 'pack5'
-                  ? 'Email для чека, ссылок и промо-кода на 4 чата (необязательно)'
+                {tariff === 'pack5' && remainingPromoAfterPack5 > 0
+                  ? `Email для чека, ссылок и промо-кода на ${pluralChatsRu(remainingPromoAfterPack5)} (необязательно)`
                   : 'Email для чека и ссылок на скачивание (необязательно)'}
               </label>
               <input
@@ -321,7 +369,7 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
               <span>
                 {isSubmitting
                   ? 'Создаём счёт…'
-                  : `Оплатить (${tariff === 'single' ? '249 ₽' : '999 ₽'})`}
+                  : `Оплатить (${tariff === 'single' ? `${singleTotalRub.toLocaleString('ru-RU')} ₽` : `${PACK5_PRICE_RUB} ₽`})`}
               </span>
               <ArrowRightIcon />
             </button>
@@ -338,7 +386,11 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
               <GiftIcon />
               <h3>Промо-токен pack5</h3>
             </div>
-            <p className="redeem-desc">Уже купили пакет на 5 чатов? Введите токен для активации.</p>
+            <p className="redeem-desc">
+              {uploadedCount > 1
+                ? `Загружено ${pluralChatsRu(uploadedCount)} — с промо-токена спишется ${pluralGenerationsRu(uploadedCount)}.`
+                : 'Уже купили пакет на 5 чатов? Введите токен для активации.'}
+            </p>
 
             <form onSubmit={handleRedeemSubmit}>
               <div className="form-field">
@@ -439,7 +491,11 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
               <>
                 <div className="alert alert--success" style={{ marginTop: 12 }}>
                   <CheckCircleIcon style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
-                  Готово! Архив ZIP из 7 HD-карточек 1080×1920 и PDF сформированы.
+                  Готово! Архив ZIP из {7 * (orderStatus.chatCount ?? 1)} HD-карточек 1080×1920 и
+                  PDF сформированы
+                  {(orderStatus.chatCount ?? 1) > 1
+                    ? ` (чатов в архиве: ${orderStatus.chatCount}).`
+                    : '.'}
                 </div>
 
                 {orderStatus.promoToken && (
@@ -463,7 +519,7 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
                     data-testid="download-zip-link"
                   >
                     <DownloadIcon />
-                    <span>Скачать ZIP (7 PNG 1080×1920)</span>
+                    <span>Скачать ZIP ({7 * (orderStatus.chatCount ?? 1)} PNG 1080×1920)</span>
                   </a>
                   <a
                     href={getOrderDownloadUrl(
@@ -475,7 +531,7 @@ export function CheckoutPanel({ stats, theme, onNavigate }: CheckoutPanelProps) 
                     data-testid="download-pdf-link"
                   >
                     <DownloadIcon />
-                    <span>Скачать PDF (7 стр.)</span>
+                    <span>Скачать PDF ({7 * (orderStatus.chatCount ?? 1)} стр.)</span>
                   </a>
                 </div>
               </>
