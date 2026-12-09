@@ -457,7 +457,8 @@ code {
 
 /* Alerts & Stats */
 .alert {
-  margin-top: 16px;
+  margin-top: 14px;
+  margin-bottom: 14px;
   border-radius: 12px;
   padding: 13px 16px;
   font-size: 0.91rem;
